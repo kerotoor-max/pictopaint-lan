@@ -1,0 +1,9 @@
+{
+  "appId": "com.pictopaint.app",
+  "appName": "Pictopaint",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}
