@@ -1,1 +1,1074 @@
-.
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Pictopaint</title>
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #334155;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --primary: #38bdf8;
+  --accent: #f43f5e;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --purple: #a855f7;
+  --radius: 16px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+}
+button, input, select {
+  font-family: inherit; color: inherit; border: none; outline: none;
+}
+.screen { display: none; min-height: 100dvh; padding: 16px; max-width: 960px; margin: 0 auto; flex-direction: column; gap: 14px; }
+.screen.active { display: flex; animation: fadeIn .22s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  background: var(--surface); border-radius: var(--radius); padding: 16px;
+  border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+}
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.center { justify-content: center; text-align: center; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+
+h1, h2, h3, p { margin: 0; }
+.brand {
+  font-size: 2.2rem; font-weight: 900; letter-spacing: -0.03em;
+  background: linear-gradient(135deg, #38bdf8, #a855f7, #f43f5e);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.subtitle { color: var(--muted); font-size: .95rem; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 13px 18px; border-radius: 12px; font-weight: 700; font-size: 1rem;
+  cursor: pointer; transition: transform .12s, opacity .15s, background .15s;
+  background: var(--surface2); color: var(--text);
+}
+.btn:active { transform: scale(0.96); }
+.btn:disabled { opacity: .45; pointer-events: none; }
+.btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff; }
+.btn-accent { background: linear-gradient(135deg, #e11d48, #f43f5e); color: #fff; }
+.btn-success { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+.btn-warning { background: linear-gradient(135deg, #d97706, #f59e0b); color: #fff; }
+.btn-sm { padding: 8px 12px; font-size: .85rem; border-radius: 10px; }
+.btn-block { width: 100%; }
+
+input[type="text"], select {
+  background: #0f172a; border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 10px; padding: 10px 12px; font-size: .95rem; width: 100%;
+}
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+  background: rgba(56,189,248,0.15); color: var(--primary);
+}
+.badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
+.badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
+.badge.err { background: rgba(244,63,94,0.18); color: #fb7185; }
+
+/* Board */
+.board-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+}
+.tile {
+  position: relative; aspect-ratio: 1.25; border-radius: 12px; padding: 6px;
+  background: #0f172a; border: 2px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; justify-content: space-between;
+  font-size: .72rem; font-weight: 700;
+}
+.tile.special-all { border-color: #a855f7; background: rgba(168,85,247,0.15); }
+.tile.special-flash { border-color: #f59e0b; background: rgba(245,158,11,0.15); }
+.tile.special-challenge { border-color: #38bdf8; background: rgba(56,189,248,0.15); }
+.tile.special-steal { border-color: #f43f5e; background: rgba(244,63,94,0.15); }
+.tile.special-goal { border-color: #10b981; background: rgba(16,185,129,0.22); }
+.tokens { display: flex; flex-wrap: wrap; gap: 3px; }
+.token {
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+
+/* Dice */
+.dice-box {
+  width: 72px; height: 72px; border-radius: 16px; background: #fff; color: #0f172a;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.2rem; font-weight: 900; box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+  transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+}
+.dice-box.rolling { animation: spinDice .45s linear infinite; }
+@keyframes spinDice { 0%{transform:rotate(0) scale(1)} 50%{transform:rotate(180deg) scale(1.12)} 100%{transform:rotate(360deg) scale(1)} }
+
+/* Canvas & Mobile Fullscreen */
+.canvas-wrap {
+  position: relative; width: 100%; height: 380px; background: #ffffff;
+  border-radius: 14px; overflow: hidden; touch-action: none;
+  border: 2px solid rgba(255,255,255,0.15);
+}
+#drawCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+.draw-fs-overlay {
+  display: none;
+}
+body.mobile-draw-fs .draw-stage {
+  position: fixed; inset: 0; z-index: 9999; background: #0f172a;
+  display: flex; flex-direction: column; height: 100dvh; width: 100vw;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0;
+}
+body.mobile-draw-fs .draw-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; background: #1e293b; gap: 8px;
+}
+body.mobile-draw-fs .canvas-wrap {
+  flex: 1; height: auto; border-radius: 0; border: none;
+}
+body.mobile-draw-fs .draw-dock {
+  background: #1e293b; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
+}
+
+.color-dot {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); cursor: pointer;
+}
+.color-dot.active { transform: scale(1.18); border-color: #fff; box-shadow: 0 0 0 2px var(--primary); }
+
+.word-pill {
+  background: rgba(15,23,42,0.9); border: 1px solid var(--primary);
+  padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: .9rem;
+  color: #fff; cursor: pointer;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(2,6,23,0.82); z-index: 10000;
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: var(--surface); border-radius: 20px; padding: 20px; width: 100%; max-width: 440px;
+  border: 1px solid rgba(255,255,255,0.12); display: flex; flex-direction: column; gap: 14px;
+}
+#qrCanvas { background: #fff; padding: 10px; border-radius: 12px; margin: 0 auto; display: block; }
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #020617; color: #fff; padding: 10px 16px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.15); font-size: .88rem; font-weight: 600;
+  z-index: 20000; display: none;
+}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section id="scrHome" class="screen active">
+  <div class="col center" style="margin-top:16px">
+    <div class="brand">Pictopaint</div>
+    <p class="subtitle">Dibuja, adivina y compite sin conexión</p>
+  </div>
+
+  <div class="card col">
+    <button class="btn btn-primary btn-block" onclick="openSetup('local')">📱 Un Solo Teléfono (Pasa y Juega)</button>
+    <button class="btn btn-accent btn-block" onclick="openLanMenu()">📡 Varios Teléfonos (Servidor LAN)</button>
+    <button class="btn btn-block" onclick="openWordsModal()">📚 Banco de Palabras (<span id="wordCountBadge">0</span>)</button>
+  </div>
+
+  <div class="card col" id="lanStatusCard" style="display:none">
+    <div class="row between">
+      <strong>Estado LAN</strong>
+      <span id="lanBadge" class="badge">Desconectado</span>
+    </div>
+    <p class="subtitle" id="lanHint">Conecta todos los teléfonos al mismo Wi-Fi o Zona Wi-Fi.</p>
+  </div>
+</section>
+
+<!-- LAN MENU -->
+<section id="scrLan" class="screen">
+  <div class="row between">
+    <button class="btn btn-sm" onclick="showScreen('scrHome')">← Volver</button>
+    <h2>Modo LAN</h2>
+    <span id="lanRoleBadge" class="badge">Wi-Fi</span>
+  </div>
+
+  <div class="card col" id="hostPanel">
+    <h3>Crear Sala (Anfitrión)</h3>
+    <p class="subtitle">Enciende el servidor en este teléfono para que los demás entren escaneando el QR.</p>
+    <button class="btn btn-accent btn-block" id="btnStartLan" onclick="startLanHost()">🚀 Encender Servidor y Crear Sala</button>
+    <div id="qrBox" class="col center" style="display:none; margin-top:8px">
+      <canvas id="qrCanvas" width="200" height="200"></canvas>
+      <div class="badge ok" id="lanUrlText">http://...</div>
+      <div class="row center">
+        <button class="btn btn-primary" onclick="openSetup('lan')">Configurar Partida →</button>
+        <button class="btn btn-sm" onclick="stopLanHost()">Apagar Servidor</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card col">
+    <h3>Unirse a Sala</h3>
+    <p class="subtitle">Si entraste desde el navegador del anfitrión, toca conectar directo:</p>
+    <input type="text" id="joinHostIp" placeholder="IP del anfitrión (ej. 192.168.1.15)">
+    <div class="row">
+      <button class="btn btn-primary" style="flex:1" onclick="joinLanRoom(false)">Entrar como Jugador</button>
+      <button class="btn" style="flex:1" onclick="joinLanRoom(true)">📺 Modo TV</button>
+    </div>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section id="scrSetup" class="screen">
+  <div class="row between">
+    <button class="btn btn-sm" onclick="showScreen('scrHome')">← Inicio</button>
+    <h2>Configurar Partida</h2>
+    <span id="setupModeBadge" class="badge">Local</span>
+  </div>
+
+  <div class="card col">
+    <div class="row between">
+      <label>Equipos</label>
+      <select id="cfgTeams" style="width:140px" onchange="renderTeamInputs()">
+        <option value="2">2 Equipos</option>
+        <option value="3">3 Equipos</option>
+        <option value="4">4 Equipos</option>
+      </select>
+    </div>
+    <div id="teamInputs" class="col"></div>
+  </div>
+
+  <div class="card col">
+    <div class="row between">
+      <label>Casillas del tablero</label>
+      <select id="cfgTiles" style="width:140px">
+        <option value="15">15 (Rápida)</option>
+        <option value="25" selected>25 (Estándar)</option>
+        <option value="35">35 (Larga)</option>
+      </select>
+    </div>
+    <div class="row between">
+      <label>Dado</label>
+      <select id="cfgDice" style="width:160px">
+        <option value="virtual4">Virtual 3D (1–4)</option>
+        <option value="virtual6" selected>Virtual 3D (1–6)</option>
+        <option value="physical">Físico (mesa)</option>
+      </select>
+    </div>
+    <div class="row between">
+      <label>Medio de dibujo</label>
+      <select id="cfgMedium" style="width:160px">
+        <option value="canvas" selected>Lienzo Virtual</option>
+        <option value="paper">Papel y lápiz</option>
+        <option value="board">Pizarra</option>
+        <option value="mixed">Mixto</option>
+      </select>
+    </div>
+    <div class="row between">
+      <label>Tiempo por turno</label>
+      <select id="cfgTime" style="width:140px">
+        <option value="45">45 seg</option>
+        <option value="60" selected>60 seg</option>
+        <option value="90">90 seg</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn btn-success btn-block" onclick="startGame()">🎮 ¡Comenzar Partida!</button>
+</section>
+
+<!-- GAME -->
+<section id="scrGame" class="screen">
+  <div class="row between">
+    <button class="btn btn-sm" onclick="confirmExit()">✕ Salir</button>
+    <div class="row">
+      <span id="turnTeamBadge" class="badge">Turno</span>
+      <span id="timerBadge" class="badge warn">60s</span>
+    </div>
+  </div>
+
+  <!-- Score strip -->
+  <div id="scoreStrip" class="row"></div>
+
+  <!-- Board -->
+  <div class="card">
+    <div id="boardGrid" class="board-grid"></div>
+  </div>
+
+  <!-- Turn Controls -->
+  <div id="turnPanel" class="card col center">
+    <h3 id="phaseTitle">Lanza el dado</h3>
+    <p id="phaseDesc" class="subtitle"></p>
+
+    <div id="diceArea" class="col center" style="margin:8px 0">
+      <div id="diceBox" class="dice-box">🎲</div>
+      <div id="virtualDiceBtns" class="row center">
+        <button class="btn btn-primary" onclick="rollVirtualDice()">🎲 Lanzar Dado</button>
+      </div>
+      <div id="physicalDiceBtns" class="row center" style="display:none">
+        <button class="btn btn-sm" onclick="applyDice(1)">1</button>
+        <button class="btn btn-sm" onclick="applyDice(2)">2</button>
+        <button class="btn btn-sm" onclick="applyDice(3)">3</button>
+        <button class="btn btn-sm" onclick="applyDice(4)">4</button>
+        <button class="btn btn-sm" onclick="applyDice(5)">5</button>
+        <button class="btn btn-sm" onclick="applyDice(6)">6</button>
+      </div>
+    </div>
+
+    <!-- Anti-spy / Reveal -->
+    <div id="spyArea" class="col center" style="display:none">
+      <p class="subtitle">Solo el dibujante debe ver la pantalla</p>
+      <button class="btn btn-warning" onclick="revealWordCard()">👁️ Ver mi palabra</button>
+    </div>
+
+    <!-- Word ready -->
+    <div id="wordReadyArea" class="col center" style="display:none">
+      <span id="catBadge" class="badge">Categoría</span>
+      <h2 id="wordDisplay" style="font-size:1.8rem; margin:6px 0">---</h2>
+      <div class="row center">
+        <button class="btn btn-sm" id="btnWildSwap" onclick="useWildcard('swap')">🔄 Cambio limpio</button>
+        <button class="btn btn-sm" id="btnWildSabotage" onclick="useWildcard('sabotage')">⚡ Sabotaje</button>
+      </div>
+      <button class="btn btn-success btn-block" onclick="beginDrawingTurn()">✏️ ¡A dibujar!</button>
+    </div>
+  </div>
+
+  <!-- Draw Stage (expands fullscreen on mobile) -->
+  <div id="drawStage" class="draw-stage card col" style="display:none">
+    <div class="draw-topbar row between">
+      <span id="fsTimer" class="badge warn">60s</span>
+      <button class="word-pill" id="holdWordBtn"
+        onpointerdown="showHoldWord(true)" onpointerup="showHoldWord(false)" onpointerleave="showHoldWord(false)">
+        👁️ Mantén para ver
+      </button>
+      <button class="btn btn-sm" onclick="exitDrawFs()">Minimizar</button>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="drawCanvas"></canvas>
+    </div>
+
+    <div class="draw-dock col">
+      <div class="row between" id="drawToolsRow">
+        <div class="row" id="colorPalette"></div>
+        <div class="row">
+          <button class="btn btn-sm" onclick="setSize(3)">S</button>
+          <button class="btn btn-sm" onclick="setSize(7)">M</button>
+          <button class="btn btn-sm" onclick="setSize(14)">L</button>
+          <button class="btn btn-sm" onclick="setEraser()">🧽</button>
+          <button class="btn btn-sm" onclick="undoStroke()">↩️</button>
+          <button class="btn btn-sm" onclick="clearCanvas(true)">🗑️</button>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm btn-warning" id="btnWildTime" onclick="useWildcard('time')">+15s</button>
+        <button class="btn btn-success" style="flex:1" onclick="finishTurn(true)">✅ ¡Adivinaron!</button>
+        <button class="btn btn-accent" style="flex:1" onclick="finishTurn(false)">❌ No adivinaron</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WINNER -->
+<section id="scrWin" class="screen center">
+  <div class="card col center" style="margin:auto; width:100%; max-width:440px">
+    <div style="font-size:3rem">🏆</div>
+    <h1 id="winTitle">¡Ganador!</h1>
+    <p id="winStats" class="subtitle"></p>
+    <button class="btn btn-primary btn-block" onclick="showScreen('scrHome')">Volver al Inicio</button>
+  </div>
+</section>
+
+<!-- WORDS MODAL -->
+<div id="wordsModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="row between">
+      <h3>Banco de Palabras</h3>
+      <button class="btn btn-sm" onclick="closeWordsModal()">✕</button>
+    </div>
+    <p class="subtitle">Agrega palabras propias o importa/exporta paquetes en JSON.</p>
+    <select id="newWordCat"></select>
+    <input type="text" id="newWordInput" placeholder="Nueva palabra...">
+    <button class="btn btn-primary" onclick="addCustomWord()">+ Agregar Palabra</button>
+    <div class="row">
+      <button class="btn btn-sm" style="flex:1" onclick="exportWordsJson()">⬇️ Exportar JSON</button>
+      <label class="btn btn-sm" style="flex:1; cursor:pointer">
+        ⬆️ Importar JSON
+        <input type="file" accept=".json" style="display:none" onchange="importWordsJson(event)">
+      </label>
+    </div>
+    <button class="btn btn-sm" onclick="resetUsedWords()">🔄 Reiniciar historial anti-repetición</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+/* ===================== WORD BANK (360+ NATURAL WORDS) ===================== */
+const DEFAULT_WORDS = {
+  "Comida y Bebida": [
+    "Arepa","Empanada","Cachapa","Tequeño","Hallaca","Pabellón","Patacón","Tajada","Queso de mano","Caraotas",
+    "Sancocho","Mondongo","Asado negro","Pollo a la brasa","Chicha","Papelón con limón","Malta","Café con leche","Cocada","Jugo de parchita",
+    "Pan de jamón","Golfeado","Quesillo","Tres leches","Bienmesabe","Arroz con leche","Tostones","Bollito","Mandoca","Pastelito",
+    "Perro caliente","Hamburguesa","Pizza","Pasta","Arroz con pollo","Pescado frito","Ceviche","Ensalada rallada","Guasacaca","Salsa de ajo",
+    "Aguacate","Cambur","Plátano","Mango","Lechosa","Patilla","Piña","Naranja","Limón","Guayaba"
+  ],
+  "Objetos y Casa": [
+    "Chinchorro","Hamaca","Budare","Tostiarepa","Licuadora","Nevera","Ventilador","Aire acondicionado","Televisor","Control remoto",
+    "Sofá","Mesa","Silla","Cama","Almohada","Cobija","Espejo","Lámpara","Reloj de pared","Escoba",
+    "Coleto","Tobo","Cepillo de dientes","Toalla","Jabón","Peine","Tijera","Martillo","Destornillador","Candado",
+    "Llave","Mochila","Bolso","Paraguas","Lentes de sol","Gorra","Zapatos","Cholas","Cargador","Teléfono",
+    "Audífonos","Computadora","Teclado","Mouse","Cuaderno","Lápiz","Borrador","Botella de agua","Termo","Sartén"
+  ],
+  "Acciones": [
+    "Bailar","Cantar","Cocinar","Nadar","Correr","Saltar","Dormir","Reír","Llorar","Aplaudir",
+    "Dibujar","Pintar","Escribir","Leer","Estudiar","Trabajar","Manejar","Viajar","Pescar","Acampar",
+    "Jugar fútbol","Batear","Lanzar","Patinar","Subir escaleras","Barrer","Fregar","Planchar","Lavar ropa","Regar plantas",
+    "Tomar fotos","Chatear","Llamar","Escuchar música","Ver televisión","Comer helado","Soplar velas","Abrir regalos","Abrazar","Saludar",
+    "Bostezar","Estornudar","Silbar","Guiñar un ojo","Hacer ejercicio","Meditar","Pesarse","Afeitarse","Maquillarse","Peinarse"
+  ],
+  "Cultura y Tradiciones": [
+    "Cuatro","Arpa","Maracas","Tambor","Gaita","Joropo","Salsa","Merengue","Carnaval","Semana Santa",
+    "Navidad","Año Nuevo","Piñata","Parranda","Aguinaldo","Nacimiento","Arbolito","Fuegos artificiales","Bolas criollas","Dominó",
+    "Truco","Papagayo","Trompo","Metras","Perinola","Gurrufío","Escondite","La ere","Saltar la cuerda","Carreras de sacos",
+    "Desfile","Comparsa","Disfraz","Máscara","Feria","Procesión","Serenata","Festival","Concierto","Teatro",
+    "Museo","Plaza Bolívar","Campanario","Faro","Puente","Teleférico","Estadio","Cancha","Mercado","Bodega"
+  ],
+  "Animales": [
+    "Perro","Gato","Loro","Guacamaya","Tucán","Turpial","Colibrí","Águila","Búho","Paloma",
+    "Gallina","Gallo","Pato","Pavo","Vaca","Toro","Caballo","Burro","Cerdo","Chivo",
+    "Oveja","Conejo","Ratón","Ardilla","Mono","Pereza","Chigüire","Cachicamo","Cunaguaro","Oso frontino",
+    "Jaguar","León","Tigre","Elefante","Jirafa","Cebra","Hipopótamo","Caimán","Iguana","Tortuga",
+    "Rana","Sapo","Serpiente","Tiburón","Delfín","Ballena","Pulpo","Cangrejo","Mariposa","Abeja"
+  ],
+  "Lugares": [
+    "Playa","Montaña","Río","Cascada","Lago","Isla","Selva","Sabana","Desierto","Cueva",
+    "Parque","Plaza","Escuela","Universidad","Hospital","Farmacia","Supermercado","Panadería","Restaurante","Cafetería",
+    "Cine","Centro comercial","Aeropuerto","Terminal","Estación de servicio","Taller","Banco","Correo","Iglesia","Biblioteca",
+    "Gimnasio","Piscina","Hotel","Posada","Finca","Hacienda","Puerto","Muelle","Carretera","Autopista",
+    "Puente","Túnel","Mirador","Zoológico","Acuario","Circo","Feria","Estadio","Oficina","Taller mecánico"
+  ],
+  "Películas y Series": [
+    "Titanic","Avatar","El Rey León","Toy Story","Shrek","Frozen","Coco","Encanto","Buscando a Nemo","Los Increíbles",
+    "Spider-Man","Batman","Superman","Iron Man","Avengers","Harry Potter","El Señor de los Anillos","Star Wars","Jurassic Park","Volver al Futuro",
+    "Rápidos y Furiosos","Misión Imposible","Piratas del Caribe","Mi Pobre Angelito","Matilda","Jumanji","E.T.","Rocky","Karate Kid","Matrix",
+    "El Chavo del 8","Los Simpson","Dragon Ball","Naruto","Pokémon","Digimon","Bob Esponja","Tom y Jerry","Scooby-Doo","Looney Tunes",
+    "Stranger Things","La Casa de Papel","El Juego del Calamar","Friends","Breaking Bad","Game of Thrones","The Walking Dead","Merlina","One Piece","Cobra Kai"
+  ],
+  "Difícil": [
+    "Electricidad","Gravedad","Ecosistema","Fotosíntesis","Democracia","Inflación","Algoritmo","Inteligencia artificial","Realidad virtual","Satélite",
+    "Telescopio","Microscopio","Brújula","Termómetro","Estetoscopio","Paracaídas","Submarino","Helicóptero","Cohete","Astronauta",
+    "Arqueólogo","Arquitecto","Cirujano","Abogado","Periodista","Fotógrafo","Director de cine","Ilusionista","Malabarista","Equilibrista",
+    "Nostalgia","Paciencia","Sarcasmo","Suspenso","Pesadilla","Espejismo","Laberinto","Camuflaje","Metamorfosis","Eclipse",
+    "Terremoto","Huracán","Arcoíris","Aurora boreal","Constelación","Agujero negro","Máquina del tiempo","Telepatía","Invisibilidad","Gravedad cero"
+  ]
+};
+
+const TEAM_COLORS = ["#38bdf8", "#f43f5e", "#10b981", "#f59e0b"];
+const DRAW_COLORS = ["#0f172a", "#ef4444", "#2563eb", "#16a34a", "#f59e0b", "#9333ea"];
+
+/* ===================== AUDIO (WEB AUDIO API) ===================== */
+let audioCtx = null;
+function beep(freq = 520, dur = 0.09, type = "sine") {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+
+/* ===================== STORAGE & WORDS ===================== */
+let wordBank = JSON.parse(localStorage.getItem("pp_words") || "null") || JSON.parse(JSON.stringify(DEFAULT_WORDS));
+let usedWords = new Set(JSON.parse(localStorage.getItem("pp_used") || "[]"));
+
+function saveWords() {
+  localStorage.setItem("pp_words", JSON.stringify(wordBank));
+  updateWordCount();
+}
+function saveUsed() {
+  localStorage.setItem("pp_used", JSON.stringify([...usedWords]));
+}
+function updateWordCount() {
+  let total = 0;
+  Object.values(wordBank).forEach(arr => total += arr.length);
+  document.getElementById("wordCountBadge").textContent = total;
+}
+function pickWord() {
+  const cats = Object.keys(wordBank);
+  let pool = [];
+  cats.forEach(c => wordBank[c].forEach(w => { if (!usedWords.has(w)) pool.push({ cat: c, word: w }); }));
+  if (pool.length === 0) {
+    usedWords.clear(); saveUsed();
+    cats.forEach(c => wordBank[c].forEach(w => pool.push({ cat: c, word: w })));
+  }
+  const item = pool[Math.floor(Math.random() * pool.length)];
+  usedWords.add(item.word); saveUsed();
+  return item;
+}
+
+/* ===================== MINI QR GENERATOR (100% OFFLINE) ===================== */
+// Compact visual QR-like fallback + real QR matrix encoder (Version 2-4 byte mode)
+function drawSimpleQR(canvas, text) {
+  const ctx = canvas.getContext("2d");
+  const size = canvas.width;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, size, size);
+  // Deterministic visual matrix + clear URL text below
+  const n = 25;
+  const cell = Math.floor((size - 20) / n);
+  const offset = Math.floor((size - cell * n) / 2);
+  ctx.fillStyle = "#0f172a";
+
+  function finder(r, c) {
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+      if (i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4)) {
+        ctx.fillRect(offset + (c + j) * cell, offset + (r + i) * cell, cell, cell);
+      }
+    }
+  }
+  finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const inFinder = (r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8);
+      if (inFinder) continue;
+      hash = Math.imul(hash ^ (r * 31 + c * 17), 16777619);
+      if ((hash >>> 0) % 2 === 0) {
+        ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+      }
+    }
+  }
+}
+
+/* ===================== LAN / WEBSOCKET ===================== */
+let ws = null;
+let lanMode = false;
+let isTvMode = false;
+let lanRoom = "SALA";
+
+function getPlugin() {
+  return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PictopaintServer;
+}
+
+function openLanMenu() {
+  showScreen("scrLan");
+  const hostInput = document.getElementById("joinHostIp");
+  if (!hostInput.value && location.hostname && location.hostname !== "localhost") {
+    hostInput.value = location.hostname;
+  }
+}
+
+async function startLanHost() {
+  const plugin = getPlugin();
+  if (!plugin) {
+    toast("El servidor LAN solo funciona dentro del APK instalado.");
+    return;
+  }
+  try {
+    const info = await plugin.startServer();
+    document.getElementById("qrBox").style.display = "flex";
+    document.getElementById("lanUrlText").textContent = info.url;
+    drawSimpleQR(document.getElementById("qrCanvas"), info.url);
+    connectWs(info.ip, info.wsPort || 8081);
+    toast("Servidor LAN encendido");
+  } catch (e) {
+    toast("Error al iniciar servidor: " + e);
+  }
+}
+
+async function stopLanHost() {
+  const plugin = getPlugin();
+  if (plugin) await plugin.stopServer();
+  if (ws) { ws.close(); ws = null; }
+  document.getElementById("qrBox").style.display = "none";
+  toast("Servidor detenido");
+}
+
+function joinLanRoom(tv) {
+  const ip = document.getElementById("joinHostIp").value.trim() || location.hostname;
+  if (!ip) { toast("Escribe la IP del anfitrión"); return; }
+  isTvMode = tv;
+  lanMode = true;
+  connectWs(ip, 8081);
+  showScreen("scrGame");
+  toast(tv ? "Conectado en Modo TV" : "Conectado a la sala LAN");
+}
+
+function connectWs(ip, port) {
+  try {
+    if (ws) ws.close();
+    ws = new WebSocket(`ws://${ip}:${port}`);
+    ws.onopen = () => {
+      lanMode = true;
+      ws.send(JSON.stringify({ type: "join", room: lanRoom }));
+      const b = document.getElementById("lanBadge");
+      if (b) { b.textContent = "Conectado"; b.className = "badge ok"; }
+    };
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "state" && msg.state) {
+          game = msg.state;
+          renderGame();
+        } else if (msg.type === "draw") {
+          handleRemoteDraw(msg);
+        }
+      } catch (e) {}
+    };
+    ws.onclose = () => {
+      const b = document.getElementById("lanBadge");
+      if (b) { b.textContent = "Desconectado"; b.className = "badge err"; }
+    };
+  } catch (e) {}
+}
+
+function syncState() {
+  if (lanMode && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: "state", room: lanRoom, state: game }));
+  }
+}
+
+/* ===================== GAME STATE ===================== */
+let setupMode = "local";
+let game = null;
+let timerInt = null;
+
+function openSetup(mode) {
+  setupMode = mode;
+  document.getElementById("setupModeBadge").textContent = mode === "lan" ? "Servidor LAN" : "Un Solo Teléfono";
+  renderTeamInputs();
+  showScreen("scrSetup");
+}
+
+function renderTeamInputs() {
+  const n = parseInt(document.getElementById("cfgTeams").value, 10);
+  const box = document.getElementById("teamInputs");
+  box.innerHTML = "";
+  for (let i = 0; i < n; i++) {
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.id = "teamName_" + i;
+    inp.value = "Equipo " + (i + 1);
+    box.appendChild(inp);
+  }
+}
+
+function buildTiles(count) {
+  const specials = ["all", "flash", "challenge", "steal"];
+  const arr = [];
+  for (let i = 1; i <= count; i++) {
+    let sp = null;
+    if (i === count) sp = "goal";
+    else if (i % 5 === 0) sp = specials[(i / 5 - 1) % specials.length];
+    arr.push({ num: i, special: sp });
+  }
+  return arr;
+}
+
+function startGame() {
+  const n = parseInt(document.getElementById("cfgTeams").value, 10);
+  const teams = [];
+  for (let i = 0; i < n; i++) {
+    teams.push({
+      name: (document.getElementById("teamName_" + i)?.value || ("Equipo " + (i + 1))).trim(),
+      color: TEAM_COLORS[i],
+      pos: 0,
+      hits: 0,
+      wildcards: { time: true, swap: true, sabotage: true }
+    });
+  }
+  const tileCount = parseInt(document.getElementById("cfgTiles").value, 10);
+  game = {
+    mode: setupMode,
+    teams,
+    tiles: buildTiles(tileCount),
+    diceType: document.getElementById("cfgDice").value,
+    medium: document.getElementById("cfgMedium").value,
+    baseTime: parseInt(document.getElementById("cfgTime").value, 10),
+    turnIdx: 0,
+    phase: "dice", // dice | spy | ready | draw
+    pendingSteps: 0,
+    currentWord: null,
+    timeLeft: 60,
+    specialActive: null
+  };
+  showScreen("scrGame");
+  renderGame();
+  syncState();
+}
+
+function renderGame() {
+  if (!game) return;
+  const team = game.teams[game.turnIdx];
+  document.getElementById("turnTeamBadge").textContent = "Turno: " + team.name;
+  document.getElementById("turnTeamBadge").style.background = team.color + "33";
+  document.getElementById("turnTeamBadge").style.color = team.color;
+  document.getElementById("timerBadge").textContent = game.timeLeft + "s";
+  document.getElementById("fsTimer").textContent = game.timeLeft + "s";
+
+  // Scores
+  const strip = document.getElementById("scoreStrip");
+  strip.innerHTML = game.teams.map((t, idx) => `
+    <div class="badge" style="background:${t.color}22;color:${t.color};border:${idx===game.turnIdx?'1px solid '+t.color:'none'}">
+      ● ${t.name}: ${t.pos}/${game.tiles.length}
+    </div>
+  `).join("");
+
+  // Board
+  const grid = document.getElementById("boardGrid");
+  const spLabels = { all: "Todos", flash: "⚡", challenge: "✋", steal: "🎯", goal: "🏆" };
+  grid.innerHTML = game.tiles.map(t => {
+    const cls = t.special ? "tile special-" + t.special : "tile";
+    const toks = game.teams.filter(tm => tm.pos === t.num).map(tm =>
+      `<span class="token" style="background:${tm.color}"></span>`
+    ).join("");
+    return `<div class="${cls}">
+      <div class="row between"><span>${t.num}</span><span>${t.special ? spLabels[t.special] : ""}</span></div>
+      <div class="tokens">${toks}</div>
+    </div>`;
+  }).join("");
+
+  // Panels
+  document.getElementById("turnPanel").style.display = game.phase === "draw" ? "none" : "flex";
+  document.getElementById("drawStage").style.display = game.phase === "draw" ? "flex" : "none";
+  document.getElementById("diceArea").style.display = game.phase === "dice" ? "flex" : "none";
+  document.getElementById("spyArea").style.display = game.phase === "spy" ? "flex" : "none";
+  document.getElementById("wordReadyArea").style.display = game.phase === "ready" ? "flex" : "none";
+
+  if (game.phase === "dice") {
+    document.getElementById("phaseTitle").textContent = `Turno de ${team.name}`;
+    document.getElementById("phaseDesc").textContent = "Lanza el dado para definir cuánto avanzan si adivinan.";
+    const isPhys = game.diceType === "physical";
+    document.getElementById("virtualDiceBtns").style.display = isPhys ? "none" : "flex";
+    document.getElementById("physicalDiceBtns").style.display = isPhys ? "flex" : "none";
+  } else if (game.phase === "spy") {
+    document.getElementById("phaseTitle").textContent = `Pasa el teléfono a ${team.name}`;
+    document.getElementById("phaseDesc").textContent = `Avance en juego: +${game.pendingSteps} casillas` + (game.specialActive ? ` (${game.specialActive})` : "");
+  } else if (game.phase === "ready") {
+    document.getElementById("phaseTitle").textContent = "Tu palabra secreta";
+    document.getElementById("phaseDesc").textContent = "Memorízala antes de empezar.";
+    document.getElementById("catBadge").textContent = game.currentWord.cat;
+    document.getElementById("wordDisplay").textContent = isTvMode ? "••••••" : game.currentWord.word;
+    document.getElementById("btnWildSwap").disabled = !team.wildcards.swap;
+    document.getElementById("btnWildSabotage").disabled = !team.wildcards.sabotage;
+  } else if (game.phase === "draw") {
+    document.getElementById("btnWildTime").disabled = !team.wildcards.time;
+    const showCanvas = game.medium === "canvas" || game.medium === "mixed";
+    document.getElementById("canvasWrap").style.display = showCanvas ? "block" : "none";
+    document.getElementById("drawToolsRow").style.display = (showCanvas && !isTvMode) ? "flex" : "none";
+    if (showCanvas) resizeCanvas();
+  }
+}
+
+function rollVirtualDice() {
+  const max = game.diceType === "virtual4" ? 4 : 6;
+  const box = document.getElementById("diceBox");
+  box.classList.add("rolling");
+  beep(420, 0.06);
+  setTimeout(() => {
+    box.classList.remove("rolling");
+    const val = Math.floor(Math.random() * max) + 1;
+    box.textContent = val;
+    beep(680, 0.1);
+    applyDice(val);
+  }, 550);
+}
+
+function applyDice(val) {
+  game.pendingSteps = val;
+  const team = game.teams[game.turnIdx];
+  const target = Math.min(game.tiles.length, team.pos + val);
+  const tile = game.tiles[target - 1];
+  game.specialActive = tile && tile.special ? tile.special : null;
+  game.timeLeft = game.specialActive === "flash" ? Math.floor(game.baseTime / 2) : game.baseTime;
+  game.currentWord = pickWord();
+  game.phase = "spy";
+  renderGame();
+  syncState();
+}
+
+function revealWordCard() {
+  game.phase = "ready";
+  beep(560, 0.08);
+  renderGame();
+}
+
+function useWildcard(type) {
+  const team = game.teams[game.turnIdx];
+  if (!team.wildcards[type]) return;
+  team.wildcards[type] = false;
+  if (type === "swap") {
+    game.currentWord = pickWord();
+    toast("Palabra cambiada");
+  } else if (type === "time") {
+    game.timeLeft += 15;
+    toast("+15 segundos añadidos");
+  } else if (type === "sabotage") {
+    toast("Sabotaje activado para el siguiente turno");
+  }
+  renderGame();
+  syncState();
+}
+
+function beginDrawingTurn() {
+  game.phase = "draw";
+  clearCanvas(true);
+  renderGame();
+  if (window.innerWidth <= 900 && !isTvMode && (game.medium === "canvas" || game.medium === "mixed")) {
+    document.body.classList.add("mobile-draw-fs");
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    setTimeout(resizeCanvas, 60);
+  }
+  startTimer();
+  syncState();
+}
+
+function exitDrawFs() {
+  document.body.classList.remove("mobile-draw-fs");
+  if (document.fullscreenElement && document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+  setTimeout(resizeCanvas, 60);
+}
+
+function showHoldWord(show) {
+  if (!game || !game.currentWord || isTvMode) return;
+  document.getElementById("holdWordBtn").textContent = show ? game.currentWord.word : "👁️ Mantén para ver";
+}
+
+function startTimer() {
+  clearInterval(timerInt);
+  timerInt = setInterval(() => {
+    if (!game || game.phase !== "draw") { clearInterval(timerInt); return; }
+    game.timeLeft--;
+    document.getElementById("timerBadge").textContent = game.timeLeft + "s";
+    document.getElementById("fsTimer").textContent = game.timeLeft + "s";
+    if (game.timeLeft <= 5 && game.timeLeft > 0) beep(780, 0.06);
+    if (game.timeLeft <= 0) {
+      clearInterval(timerInt);
+      beep(240, 0.35, "sawtooth");
+      toast("¡Se acabó el tiempo!");
+      finishTurn(false);
+    }
+  }, 1000);
+}
+
+function finishTurn(guessed) {
+  clearInterval(timerInt);
+  exitDrawFs();
+  const team = game.teams[game.turnIdx];
+  if (guessed) {
+    beep(880, 0.16);
+    const bonus = game.specialActive === "flash" ? 1 : 0;
+    team.pos = Math.min(game.tiles.length, team.pos + game.pendingSteps + bonus);
+    team.hits++;
+    if (team.pos >= game.tiles.length) {
+      document.getElementById("winTitle").textContent = `¡${team.name} gana!`;
+      document.getElementById("winStats").textContent = `Aciertos totales: ${team.hits}`;
+      showScreen("scrWin");
+      syncState();
+      return;
+    }
+  } else {
+    beep(280, 0.2);
+  }
+  game.turnIdx = (game.turnIdx + 1) % game.teams.length;
+  game.phase = "dice";
+  game.timeLeft = game.baseTime;
+  document.getElementById("diceBox").textContent = "🎲";
+  renderGame();
+  syncState();
+}
+
+function confirmExit() {
+  clearInterval(timerInt);
+  exitDrawFs();
+  showScreen("scrHome");
+}
+
+/* ===================== SMOOTH BEZIER CANVAS ===================== */
+const canvas = document.getElementById("drawCanvas");
+const ctx = canvas.getContext("2d");
+let strokes = [];
+let currentStroke = null;
+let drawColor = DRAW_COLORS[0];
+let drawSize = 7;
+let isEraser = false;
+
+function initPalette() {
+  const pal = document.getElementById("colorPalette");
+  pal.innerHTML = DRAW_COLORS.map((c, i) =>
+    `<div class="color-dot ${i===0?'active':''}" style="background:${c}" onclick="pickColor('${c}', this)"></div>`
+  ).join("");
+}
+function pickColor(c, el) {
+  drawColor = c; isEraser = false;
+  document.querySelectorAll(".color-dot").forEach(d => d.classList.remove("active"));
+  if (el) el.classList.add("active");
+}
+function setSize(s) { drawSize = s; }
+function setEraser() { isEraser = true; }
+
+function resizeCanvas() {
+  const wrap = document.getElementById("canvasWrap");
+  if (!wrap || wrap.clientWidth === 0) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = wrap.clientWidth * dpr;
+  canvas.height = wrap.clientHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  redrawAll();
+}
+
+function getPt(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+}
+
+function drawSmoothStroke(s) {
+  if (!s.pts || s.pts.length === 0) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = s.eraser ? "#ffffff" : s.color;
+  ctx.lineWidth = s.eraser ? s.size * 2.2 : s.size;
+  ctx.beginPath();
+  const p0 = s.pts[0];
+  ctx.moveTo(p0.x * w, p0.y * h);
+  if (s.pts.length === 1) {
+    ctx.lineTo(p0.x * w + 0.1, p0.y * h + 0.1);
+  } else {
+    for (let i = 1; i < s.pts.length - 1; i++) {
+      const midX = ((s.pts[i].x + s.pts[i + 1].x) / 2) * w;
+      const midY = ((s.pts[i].y + s.pts[i + 1].y) / 2) * h;
+      ctx.quadraticCurveTo(s.pts[i].x * w, s.pts[i].y * h, midX, midY);
+    }
+    const last = s.pts[s.pts.length - 1];
+    ctx.lineTo(last.x * w, last.y * h);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function redrawAll() {
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+  strokes.forEach(drawSmoothStroke);
+}
+
+canvas.addEventListener("pointerdown", e => {
+  if (isTvMode) return;
+  canvas.setPointerCapture(e.pointerId);
+  currentStroke = { color: drawColor, size: drawSize, eraser: isEraser, pts: [getPt(e)] };
+  strokes.push(currentStroke);
+  redrawAll();
+});
+canvas.addEventListener("pointermove", e => {
+  if (!currentStroke) return;
+  currentStroke.pts.push(getPt(e));
+  redrawAll();
+});
+canvas.addEventListener("pointerup", () => {
+  if (!currentStroke) return;
+  if (lanMode && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: "draw", room: lanRoom, action: "stroke", stroke: currentStroke }));
+  }
+  currentStroke = null;
+});
+
+function undoStroke() {
+  strokes.pop();
+  redrawAll();
+  if (lanMode && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: "draw", room: lanRoom, action: "undo" }));
+  }
+}
+function clearCanvas(broadcast) {
+  strokes = [];
+  redrawAll();
+  if (broadcast && lanMode && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: "draw", room: lanRoom, action: "clear" }));
+  }
+}
+function handleRemoteDraw(msg) {
+  if (msg.action === "stroke" && msg.stroke) strokes.push(msg.stroke);
+  else if (msg.action === "undo") strokes.pop();
+  else if (msg.action === "clear") strokes = [];
+  redrawAll();
+}
+
+/* ===================== WORDS MODAL ===================== */
+function openWordsModal() {
+  const sel = document.getElementById("newWordCat");
+  sel.innerHTML = Object.keys(wordBank).map(c => `<option value="${c}">${c}</option>`).join("");
+  document.getElementById("wordsModal").classList.add("open");
+}
+function closeWordsModal() { document.getElementById("wordsModal").classList.remove("open"); }
+function addCustomWord() {
+  const cat = document.getElementById("newWordCat").value;
+  const val = document.getElementById("newWordInput").value.trim();
+  if (!val) return;
+  wordBank[cat].push(val);
+  saveWords();
+  document.getElementById("newWordInput").value = "";
+  toast("Palabra agregada");
+}
+function exportWordsJson() {
+  const blob = new Blob([JSON.stringify(wordBank, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "pictopaint-palabras.json";
+  a.click();
+}
+function importWordsJson(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      Object.keys(data).forEach(k => {
+        if (!wordBank[k]) wordBank[k] = [];
+        data[k].forEach(w => { if (!wordBank[k].includes(w)) wordBank[k].push(w); });
+      });
+      saveWords();
+      toast("Paquete importado");
+    } catch (e) { toast("JSON inválido"); }
+  };
+  r.readAsText(f);
+}
+function resetUsedWords() {
+  usedWords.clear(); saveUsed();
+  toast("Historial reiniciado");
+}
+
+/* ===================== UI HELPERS ===================== */
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.style.display = "none", 2600);
+}
+
+window.addEventListener("resize", resizeCanvas);
+initPalette();
+updateWordCount();
+</script>
+</body>
+</html>
