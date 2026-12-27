@@ -6,35 +6,54 @@
 <title>Pictopaint</title>
 <style>
 :root {
-  --bg: #0f172a;
-  --surface: #1e293b;
+  --bg: #0b1120;
+  --bg-grad: radial-gradient(circle at 15% 10%, rgba(56,189,248,0.14), transparent 45%),
+             radial-gradient(circle at 85% 85%, rgba(16,185,129,0.12), transparent 45%),
+             #0b1120;
+  --surface: rgba(30, 41, 59, 0.86);
+  --surface-solid: #1e293b;
   --surface2: #334155;
+  --border: rgba(255, 255, 255, 0.09);
   --text: #f8fafc;
   --muted: #94a3b8;
-  --primary: #38bdf8;
-  --accent: #f43f5e;
-  --success: #10b981;
-  --warning: #f59e0b;
+  --cyan: #38bdf8;
+  --emerald: #10b981;
+  --coral: #f43f5e;
+  --amber: #f59e0b;
   --purple: #a855f7;
-  --radius: 16px;
+  --radius: 18px;
 }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
 html, body {
-  margin: 0; padding: 0; width: 100%; height: 100%;
-  background: var(--bg); color: var(--text);
+  margin: 0; padding: 0; width: 100%; min-height: 100%;
+  background: var(--bg-grad);
+  background-attachment: fixed;
+  color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overflow-x: hidden;
 }
-button, input, select {
-  font-family: inherit; color: inherit; border: none; outline: none;
+
+button, input, select { font-family: inherit; color: inherit; border: none; outline: none; }
+
+.screen {
+  display: none; min-height: 100dvh; padding: 18px 16px 24px;
+  max-width: 920px; margin: 0 auto; flex-direction: column; gap: 14px;
 }
-.screen { display: none; min-height: 100dvh; padding: 16px; max-width: 960px; margin: 0 auto; flex-direction: column; gap: 14px; }
-.screen.active { display: flex; animation: fadeIn .22s ease; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.screen.active { display: flex; animation: screenIn .28s cubic-bezier(.22,1,.36,1); }
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 .card {
-  background: var(--surface); border-radius: var(--radius); padding: 16px;
-  border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--radius);
+  padding: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
 }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; }
@@ -42,154 +61,217 @@ button, input, select {
 .col { display: flex; flex-direction: column; gap: 10px; }
 
 h1, h2, h3, p { margin: 0; }
-.brand {
-  font-size: 2.2rem; font-weight: 900; letter-spacing: -0.03em;
-  background: linear-gradient(135deg, #38bdf8, #a855f7, #f43f5e);
+.subtitle { color: var(--muted); font-size: 0.92rem; line-height: 1.4; }
+
+/* Brand Header */
+.hero-brand {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  margin-top: 12px; margin-bottom: 4px;
+}
+.logo-svg {
+  width: 88px; height: 88px;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+  animation: floatLogo 3.6s ease-in-out infinite;
+}
+@keyframes floatLogo {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.brand-title {
+  font-size: 2.3rem; font-weight: 900; letter-spacing: -0.03em; color: #ffffff;
+}
+.brand-title span {
+  background: linear-gradient(135deg, var(--cyan), var(--emerald));
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
-.subtitle { color: var(--muted); font-size: .95rem; }
 
+/* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 13px 18px; border-radius: 12px; font-weight: 700; font-size: 1rem;
-  cursor: pointer; transition: transform .12s, opacity .15s, background .15s;
+  padding: 13px 18px; border-radius: 13px; font-weight: 700; font-size: 0.98rem;
+  cursor: pointer; transition: transform .14s ease, filter .15s ease, opacity .15s;
   background: var(--surface2); color: var(--text);
+  border: 1px solid rgba(255,255,255,0.06);
 }
 .btn:active { transform: scale(0.96); }
-.btn:disabled { opacity: .45; pointer-events: none; }
-.btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff; }
-.btn-accent { background: linear-gradient(135deg, #e11d48, #f43f5e); color: #fff; }
-.btn-success { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+.btn:disabled { opacity: 0.4; pointer-events: none; }
+.btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff; box-shadow: 0 6px 18px rgba(56,189,248,0.28); }
+.btn-accent { background: linear-gradient(135deg, #e11d48, #f43f5e); color: #fff; box-shadow: 0 6px 18px rgba(244,63,94,0.28); }
+.btn-success { background: linear-gradient(135deg, #059669, #10b981); color: #fff; box-shadow: 0 6px 18px rgba(16,185,129,0.28); }
 .btn-warning { background: linear-gradient(135deg, #d97706, #f59e0b); color: #fff; }
-.btn-sm { padding: 8px 12px; font-size: .85rem; border-radius: 10px; }
+.btn-sm { padding: 8px 12px; font-size: 0.84rem; border-radius: 10px; }
 .btn-block { width: 100%; }
 
 input[type="text"], select {
-  background: #0f172a; border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 10px; padding: 10px 12px; font-size: .95rem; width: 100%;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 11px; padding: 11px 13px; font-size: 0.95rem; width: 100%;
+  transition: border-color .18s;
 }
+input[type="text"]:focus, select:focus { border-color: var(--cyan); }
+
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700;
-  background: rgba(56,189,248,0.15); color: var(--primary);
+  padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+  background: rgba(56,189,248,0.15); color: var(--cyan);
 }
 .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
 .badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
 .badge.err { background: rgba(244,63,94,0.18); color: #fb7185; }
 
-/* Board */
+/* Lobby Roster */
+.roster-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.roster-row select { width: auto; min-width: 136px; padding: 7px 10px; font-size: 0.85rem; }
+.player-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* Serpentine Board */
 .board-grid {
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
 }
 .tile {
-  position: relative; aspect-ratio: 1.25; border-radius: 12px; padding: 6px;
-  background: #0f172a; border: 2px solid rgba(255,255,255,0.08);
+  position: relative; aspect-ratio: 1.22; border-radius: 12px; padding: 6px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1.5px solid rgba(255,255,255,0.09);
   display: flex; flex-direction: column; justify-content: space-between;
-  font-size: .72rem; font-weight: 700;
+  font-size: 0.72rem; font-weight: 800; color: var(--muted);
+  transition: transform .2s, border-color .2s;
 }
-.tile.special-all { border-color: #a855f7; background: rgba(168,85,247,0.15); }
-.tile.special-flash { border-color: #f59e0b; background: rgba(245,158,11,0.15); }
-.tile.special-challenge { border-color: #38bdf8; background: rgba(56,189,248,0.15); }
-.tile.special-steal { border-color: #f43f5e; background: rgba(244,63,94,0.15); }
-.tile.special-goal { border-color: #10b981; background: rgba(16,185,129,0.22); }
-.tokens { display: flex; flex-wrap: wrap; gap: 3px; }
+.tile.special-all { border-color: var(--purple); background: rgba(168,85,247,0.16); color: #e9d5ff; }
+.tile.special-flash { border-color: var(--amber); background: rgba(245,158,11,0.16); color: #fde68a; }
+.tile.special-challenge { border-color: var(--cyan); background: rgba(56,189,248,0.16); color: #bae6fd; }
+.tile.special-steal { border-color: var(--coral); background: rgba(244,63,94,0.16); color: #fecdd3; }
+.tile.special-goal { border-color: var(--emerald); background: rgba(16,185,129,0.24); color: #a7f3d0; }
+.tokens { display: flex; flex-wrap: wrap; gap: 4px; }
 .token {
-  width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  width: 14px; height: 14px; border-radius: 50%; border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+  transition: transform .25s ease;
+}
+.token.active-turn {
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.4), 0 0 14px currentColor;
+  animation: pulseToken 1.25s ease-in-out infinite;
+}
+@keyframes pulseToken {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.22); }
 }
 
-/* Dice */
+/* 3D-feel Dice */
 .dice-box {
-  width: 72px; height: 72px; border-radius: 16px; background: #fff; color: #0f172a;
+  width: 78px; height: 78px; border-radius: 20px;
+  background: linear-gradient(145deg, #ffffff, #e2e8f0);
+  color: #0f172a;
   display: flex; align-items: center; justify-content: center;
-  font-size: 2.2rem; font-weight: 900; box-shadow: 0 8px 20px rgba(0,0,0,0.35);
-  transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+  font-size: 2.3rem; font-weight: 900;
+  box-shadow: 0 12px 24px rgba(0,0,0,0.4), inset 0 -4px 0 rgba(15,23,42,0.15);
+  transition: transform .3s cubic-bezier(.34,1.56,.64,1);
 }
-.dice-box.rolling { animation: spinDice .45s linear infinite; }
-@keyframes spinDice { 0%{transform:rotate(0) scale(1)} 50%{transform:rotate(180deg) scale(1.12)} 100%{transform:rotate(360deg) scale(1)} }
+.dice-box.rolling { animation: spinDice .42s linear infinite; }
+@keyframes spinDice {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
 
 /* Canvas & Mobile Fullscreen */
 .canvas-wrap {
   position: relative; width: 100%; height: 380px; background: #ffffff;
   border-radius: 14px; overflow: hidden; touch-action: none;
-  border: 2px solid rgba(255,255,255,0.15);
+  border: 2px solid rgba(255,255,255,0.14);
 }
 #drawCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
-.draw-fs-overlay {
-  display: none;
-}
 body.mobile-draw-fs .draw-stage {
-  position: fixed; inset: 0; z-index: 9999; background: #0f172a;
-  display: flex; flex-direction: column; height: 100dvh; width: 100vw;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0;
+  position: fixed; inset: 0; z-index: 9999; background: #0b1120;
+  border-radius: 0; border: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0;
+  display: flex; flex-direction: column; height: 100dvh; width: 100vw; gap: 0;
 }
 body.mobile-draw-fs .draw-topbar {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 12px; background: #1e293b; gap: 8px;
 }
-body.mobile-draw-fs .canvas-wrap {
-  flex: 1; height: auto; border-radius: 0; border: none;
-}
+body.mobile-draw-fs .canvas-wrap { flex: 1; height: auto; border-radius: 0; border: none; }
 body.mobile-draw-fs .draw-dock {
   background: #1e293b; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
 }
 
 .color-dot {
-  width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); cursor: pointer;
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.35); cursor: pointer;
+  transition: transform .15s;
 }
-.color-dot.active { transform: scale(1.18); border-color: #fff; box-shadow: 0 0 0 2px var(--primary); }
+.color-dot.active { transform: scale(1.2); border-color: #fff; box-shadow: 0 0 0 2px var(--cyan); }
 
 .word-pill {
-  background: rgba(15,23,42,0.9); border: 1px solid var(--primary);
-  padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: .9rem;
+  background: rgba(15,23,42,0.92); border: 1.5px solid var(--cyan);
+  padding: 6px 13px; border-radius: 999px; font-weight: 800; font-size: 0.88rem;
   color: #fff; cursor: pointer;
 }
 
-/* Modal */
+/* Modal & Toast & Confetti */
 .modal-backdrop {
-  position: fixed; inset: 0; background: rgba(2,6,23,0.82); z-index: 10000;
+  position: fixed; inset: 0; background: rgba(2,6,23,0.84); z-index: 10000;
   display: none; align-items: center; justify-content: center; padding: 16px;
 }
 .modal-backdrop.open { display: flex; }
 .modal {
-  background: var(--surface); border-radius: 20px; padding: 20px; width: 100%; max-width: 440px;
+  background: var(--surface-solid); border-radius: 20px; padding: 20px; width: 100%; max-width: 440px;
   border: 1px solid rgba(255,255,255,0.12); display: flex; flex-direction: column; gap: 14px;
 }
-#qrCanvas { background: #fff; padding: 10px; border-radius: 12px; margin: 0 auto; display: block; }
+#qrCanvas {
+  background: #ffffff; padding: 10px; border-radius: 14px;
+  margin: 0 auto; display: block; box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+}
+#confettiCanvas {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  pointer-events: none; z-index: 15000; display: none;
+}
 .toast {
-  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-  background: #020617; color: #fff; padding: 10px 16px; border-radius: 999px;
-  border: 1px solid rgba(255,255,255,0.15); font-size: .88rem; font-weight: 600;
-  z-index: 20000; display: none;
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+  background: #020617; color: #fff; padding: 10px 18px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.16); font-size: 0.88rem; font-weight: 600;
+  z-index: 20000; display: none; box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+}
+.powered-footer {
+  margin-top: auto; padding-top: 14px; text-align: center;
+  font-size: 0.74rem; color: var(--muted); letter-spacing: 0.06em; opacity: 0.65;
 }
 </style>
 </head>
 <body>
 
-<!-- HOME -->
+<canvas id="confettiCanvas"></canvas>
+
+<!-- ===================== HOME ===================== -->
 <section id="scrHome" class="screen active">
-  <div class="col center" style="margin-top:16px">
-    <div class="brand">Pictopaint</div>
+  <div class="hero-brand">
+    <svg class="logo-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Pictopaint">
+      <rect x="18" y="20" width="84" height="90" rx="16" fill="#0F172A" stroke="#334155" stroke-width="3"/>
+      <path d="M44 18C44 13.5 47.5 10 52 10H68C72.5 10 76 13.5 76 18V24H44V18Z" fill="#0F172A" stroke="#F8FAFC" stroke-width="3"/>
+      <circle cx="60" cy="14" r="3.5" fill="#F8FAFC"/>
+      <path d="M36 52C44 36 74 34 80 48C85 60 72 74 56 72C48 71 45 64 52 57" stroke="#38BDF8" stroke-width="8" stroke-linecap="round"/>
+      <path d="M48 48C43 66 39 84 44 92C49 98 56 88 55 72C54 58 67 44 77 51C85 57 79 76 62 77" stroke="#10B981" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="66" cy="57" r="5.5" fill="#F43F5E"/>
+    </svg>
+    <div class="brand-title">Picto<span>paint</span></div>
     <p class="subtitle">Dibuja, adivina y compite sin conexión</p>
   </div>
 
   <div class="card col">
     <button class="btn btn-primary btn-block" onclick="openSetup('local')">📱 Un Solo Teléfono (Pasa y Juega)</button>
-    <button class="btn btn-accent btn-block" onclick="openLanMenu()">📡 Varios Teléfonos (Servidor LAN)</button>
+    <button class="btn btn-accent btn-block" onclick="openLanMenu()">📡 Varios Teléfonos (Sala LAN)</button>
     <button class="btn btn-block" onclick="openWordsModal()">📚 Banco de Palabras (<span id="wordCountBadge">0</span>)</button>
   </div>
 
-  <div class="card col" id="lanStatusCard" style="display:none">
-    <div class="row between">
-      <strong>Estado LAN</strong>
-      <span id="lanBadge" class="badge">Desconectado</span>
-    </div>
-    <p class="subtitle" id="lanHint">Conecta todos los teléfonos al mismo Wi-Fi o Zona Wi-Fi.</p>
-  </div>
+  <div class="powered-footer">powered by tskt</div>
 </section>
 
-<!-- LAN MENU -->
+<!-- ===================== LAN MENU ===================== -->
 <section id="scrLan" class="screen">
   <div class="row between">
     <button class="btn btn-sm" onclick="showScreen('scrHome')">← Volver</button>
@@ -197,44 +279,87 @@ body.mobile-draw-fs .draw-dock {
     <span id="lanRoleBadge" class="badge">Wi-Fi</span>
   </div>
 
+  <div class="card col">
+    <h3>Tu nombre en la sala</h3>
+    <input type="text" id="myPlayerName" placeholder="Ej. Carlos, María..." value="">
+  </div>
+
   <div class="card col" id="hostPanel">
     <h3>Crear Sala (Anfitrión)</h3>
-    <p class="subtitle">Enciende el servidor en este teléfono para que los demás entren escaneando el QR.</p>
-    <button class="btn btn-accent btn-block" id="btnStartLan" onclick="startLanHost()">🚀 Encender Servidor y Crear Sala</button>
-    <div id="qrBox" class="col center" style="display:none; margin-top:8px">
-      <canvas id="qrCanvas" width="200" height="200"></canvas>
-      <div class="badge ok" id="lanUrlText">http://...</div>
-      <div class="row center">
-        <button class="btn btn-primary" onclick="openSetup('lan')">Configurar Partida →</button>
-        <button class="btn btn-sm" onclick="stopLanHost()">Apagar Servidor</button>
-      </div>
-    </div>
+    <p class="subtitle">Enciende el servidor en este teléfono y abre la sala de espera para todos los jugadores.</p>
+    <button class="btn btn-accent btn-block" id="btnStartLan" onclick="startLanHost()">🚀 Encender Servidor y Abrir Sala</button>
   </div>
 
   <div class="card col">
-    <h3>Unirse a Sala</h3>
-    <p class="subtitle">Si entraste desde el navegador del anfitrión, toca conectar directo:</p>
+    <h3>Unirse a una Sala</h3>
+    <p class="subtitle">Si abriste esta página desde el enlace o QR del anfitrión, toca entrar directo:</p>
     <input type="text" id="joinHostIp" placeholder="IP del anfitrión (ej. 192.168.1.15)">
     <div class="row">
       <button class="btn btn-primary" style="flex:1" onclick="joinLanRoom(false)">Entrar como Jugador</button>
       <button class="btn" style="flex:1" onclick="joinLanRoom(true)">📺 Modo TV</button>
     </div>
   </div>
+
+  <div class="powered-footer">powered by tskt</div>
 </section>
 
-<!-- SETUP -->
+<!-- ===================== LAN WAITING ROOM (LOBBY) ===================== -->
+<section id="scrLobby" class="screen">
+  <div class="row between">
+    <button class="btn btn-sm" onclick="leaveLobby()">← Salir</button>
+    <h2>Sala de Espera</h2>
+    <span id="lobbyConnBadge" class="badge ok">En línea</span>
+  </div>
+
+  <div id="lobbyQrCard" class="card col center" style="display:none">
+    <p class="subtitle">Los demás jugadores escanean este QR o escriben la dirección en su navegador:</p>
+    <canvas id="qrCanvas" width="196" height="196"></canvas>
+    <div class="badge ok" id="lanUrlText" style="margin:0 auto">http://...</div>
+  </div>
+
+  <div class="card col">
+    <div class="row between">
+      <h3>Jugadores (<span id="lobbyCount">0</span>)</h3>
+      <span id="lobbyModeChip" class="badge">Esperando...</span>
+    </div>
+    <div id="lobbyRoster" class="col"></div>
+
+    <div id="hostLobbyControls" class="col" style="display:none; margin-top:6px">
+      <div class="row between">
+        <label style="font-size:0.9rem;color:var(--muted)">Equipos a usar</label>
+        <select id="lobbyTeamCount" style="width:155px" onchange="autoAssignLobbyTeams()">
+          <option value="2">2 Equipos (o 1v1)</option>
+          <option value="3">3 Equipos</option>
+          <option value="4">4 Equipos</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm" style="flex:1" onclick="autoAssignLobbyTeams()">🔀 Repartir automático</button>
+        <button class="btn btn-primary" style="flex:1.4" onclick="goSetupFromLobby()">Configurar Partida →</button>
+      </div>
+    </div>
+
+    <p id="guestLobbyWait" class="subtitle center" style="display:none; padding:6px 0">
+      Esperando a que el anfitrión reparta los equipos e inicie la partida...
+    </p>
+  </div>
+
+  <div class="powered-footer">powered by tskt</div>
+</section>
+
+<!-- ===================== SETUP ===================== -->
 <section id="scrSetup" class="screen">
   <div class="row between">
-    <button class="btn btn-sm" onclick="showScreen('scrHome')">← Inicio</button>
+    <button class="btn btn-sm" onclick="backFromSetup()">← Volver</button>
     <h2>Configurar Partida</h2>
     <span id="setupModeBadge" class="badge">Local</span>
   </div>
 
   <div class="card col">
     <div class="row between">
-      <label>Equipos</label>
-      <select id="cfgTeams" style="width:140px" onchange="renderTeamInputs()">
-        <option value="2">2 Equipos</option>
+      <label>Equipos / Modo</label>
+      <select id="cfgTeams" style="width:170px" onchange="renderTeamInputs()">
+        <option value="2">2 Equipos (o Duelo 1v1)</option>
         <option value="3">3 Equipos</option>
         <option value="4">4 Equipos</option>
       </select>
@@ -245,7 +370,7 @@ body.mobile-draw-fs .draw-dock {
   <div class="card col">
     <div class="row between">
       <label>Casillas del tablero</label>
-      <select id="cfgTiles" style="width:140px">
+      <select id="cfgTiles" style="width:150px">
         <option value="15">15 (Rápida)</option>
         <option value="25" selected>25 (Estándar)</option>
         <option value="35">35 (Larga)</option>
@@ -253,7 +378,7 @@ body.mobile-draw-fs .draw-dock {
     </div>
     <div class="row between">
       <label>Dado</label>
-      <select id="cfgDice" style="width:160px">
+      <select id="cfgDice" style="width:165px">
         <option value="virtual4">Virtual 3D (1–4)</option>
         <option value="virtual6" selected>Virtual 3D (1–6)</option>
         <option value="physical">Físico (mesa)</option>
@@ -261,7 +386,7 @@ body.mobile-draw-fs .draw-dock {
     </div>
     <div class="row between">
       <label>Medio de dibujo</label>
-      <select id="cfgMedium" style="width:160px">
+      <select id="cfgMedium" style="width:165px">
         <option value="canvas" selected>Lienzo Virtual</option>
         <option value="paper">Papel y lápiz</option>
         <option value="board">Pizarra</option>
@@ -270,7 +395,7 @@ body.mobile-draw-fs .draw-dock {
     </div>
     <div class="row between">
       <label>Tiempo por turno</label>
-      <select id="cfgTime" style="width:140px">
+      <select id="cfgTime" style="width:150px">
         <option value="45">45 seg</option>
         <option value="60" selected>60 seg</option>
         <option value="90">90 seg</option>
@@ -281,7 +406,7 @@ body.mobile-draw-fs .draw-dock {
   <button class="btn btn-success btn-block" onclick="startGame()">🎮 ¡Comenzar Partida!</button>
 </section>
 
-<!-- GAME -->
+<!-- ===================== GAME ===================== -->
 <section id="scrGame" class="screen">
   <div class="row between">
     <button class="btn btn-sm" onclick="confirmExit()">✕ Salir</button>
@@ -291,15 +416,12 @@ body.mobile-draw-fs .draw-dock {
     </div>
   </div>
 
-  <!-- Score strip -->
   <div id="scoreStrip" class="row"></div>
 
-  <!-- Board -->
   <div class="card">
     <div id="boardGrid" class="board-grid"></div>
   </div>
 
-  <!-- Turn Controls -->
   <div id="turnPanel" class="card col center">
     <h3 id="phaseTitle">Lanza el dado</h3>
     <p id="phaseDesc" class="subtitle"></p>
@@ -319,16 +441,14 @@ body.mobile-draw-fs .draw-dock {
       </div>
     </div>
 
-    <!-- Anti-spy / Reveal -->
     <div id="spyArea" class="col center" style="display:none">
-      <p class="subtitle">Solo el dibujante debe ver la pantalla</p>
+      <p class="subtitle">Solo quien va a dibujar debe mirar la pantalla</p>
       <button class="btn btn-warning" onclick="revealWordCard()">👁️ Ver mi palabra</button>
     </div>
 
-    <!-- Word ready -->
     <div id="wordReadyArea" class="col center" style="display:none">
       <span id="catBadge" class="badge">Categoría</span>
-      <h2 id="wordDisplay" style="font-size:1.8rem; margin:6px 0">---</h2>
+      <h2 id="wordDisplay" style="font-size:1.85rem; margin:6px 0">---</h2>
       <div class="row center">
         <button class="btn btn-sm" id="btnWildSwap" onclick="useWildcard('swap')">🔄 Cambio limpio</button>
         <button class="btn btn-sm" id="btnWildSabotage" onclick="useWildcard('sabotage')">⚡ Sabotaje</button>
@@ -337,7 +457,6 @@ body.mobile-draw-fs .draw-dock {
     </div>
   </div>
 
-  <!-- Draw Stage (expands fullscreen on mobile) -->
   <div id="drawStage" class="draw-stage card col" style="display:none">
     <div class="draw-topbar row between">
       <span id="fsTimer" class="badge warn">60s</span>
@@ -373,17 +492,18 @@ body.mobile-draw-fs .draw-dock {
   </div>
 </section>
 
-<!-- WINNER -->
+<!-- ===================== WINNER ===================== -->
 <section id="scrWin" class="screen center">
-  <div class="card col center" style="margin:auto; width:100%; max-width:440px">
-    <div style="font-size:3rem">🏆</div>
+  <div class="card col center" style="margin:auto; width:100%; max-width:440px; padding:26px 20px">
+    <div style="font-size:3.2rem">🏆</div>
     <h1 id="winTitle">¡Ganador!</h1>
     <p id="winStats" class="subtitle"></p>
-    <button class="btn btn-primary btn-block" onclick="showScreen('scrHome')">Volver al Inicio</button>
+    <button class="btn btn-primary btn-block" onclick="returnHomeFromWin()">Volver al Inicio</button>
   </div>
+  <div class="powered-footer">powered by tskt</div>
 </section>
 
-<!-- WORDS MODAL -->
+<!-- ===================== WORDS MODAL ===================== -->
 <div id="wordsModal" class="modal-backdrop">
   <div class="modal">
     <div class="row between">
@@ -408,7 +528,7 @@ body.mobile-draw-fs .draw-dock {
 <div id="toast" class="toast"></div>
 
 <script>
-/* ===================== WORD BANK (360+ NATURAL WORDS) ===================== */
+/* ===================== WORD BANK ===================== */
 const DEFAULT_WORDS = {
   "Comida y Bebida": [
     "Arepa","Empanada","Cachapa","Tequeño","Hallaca","Pabellón","Patacón","Tajada","Queso de mano","Caraotas",
@@ -471,7 +591,7 @@ const DEFAULT_WORDS = {
 const TEAM_COLORS = ["#38bdf8", "#f43f5e", "#10b981", "#f59e0b"];
 const DRAW_COLORS = ["#0f172a", "#ef4444", "#2563eb", "#16a34a", "#f59e0b", "#9333ea"];
 
-/* ===================== AUDIO (WEB AUDIO API) ===================== */
+/* ===================== AUDIO & HAPTICS ===================== */
 let audioCtx = null;
 function beep(freq = 520, dur = 0.09, type = "sine") {
   try {
@@ -484,18 +604,163 @@ function beep(freq = 520, dur = 0.09, type = "sine") {
     o.start(); o.stop(audioCtx.currentTime + dur);
   } catch (e) {}
 }
+function vibrate(ms = 25) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+}
+
+/* ===================== REAL OFFLINE QR CODE ENCODER (ISO 18004, EC-L, V1-V4) ===================== */
+const MiniQR = (() => {
+  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+  function gfMul(a, b) { return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
+  function rsGen(deg) {
+    let p = [1];
+    for (let i = 0; i < deg; i++) {
+      const q = [1, EXP[i]], r = new Array(p.length + 1).fill(0);
+      for (let a = 0; a < p.length; a++) for (let b = 0; b < q.length; b++) r[a + b] ^= gfMul(p[a], q[b]);
+      p = r;
+    }
+    return p;
+  }
+  function rsEncode(data, ecLen) {
+    const gen = rsGen(ecLen);
+    const out = new Uint8Array(data.length + ecLen);
+    out.set(data);
+    for (let i = 0; i < data.length; i++) {
+      const factor = out[i];
+      if (factor !== 0) for (let j = 0; j < gen.length; j++) out[i + j] ^= gfMul(gen[j], factor);
+    }
+    return out.slice(data.length);
+  }
+
+  // Version 1-4 EC-L specs: [size, dataBytes, ecBytes, alignPos[]]
+  const SPECS = [
+    null,
+    [21, 19, 7, []],
+    [25, 34, 10, [6, 18]],
+    [29, 55, 15, [6, 22]],
+    [33, 80, 20, [6, 26]]
+  ];
+
+  function encode(text) {
+    const bytes = new TextEncoder().encode(text);
+    let ver = 1;
+    while (ver <= 4 && bytes.length + 2 > SPECS[ver][1]) ver++;
+    if (ver > 4) ver = 4;
+    const [size, dataCap, ecLen, align] = SPECS[ver];
+
+    const bits = [];
+    const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(0b0100, 4); // Byte mode
+    pushBits(bytes.length, 8);
+    for (const b of bytes) pushBits(b, 8);
+    pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+    const pad = [0xec, 0x11];
+    let pi = 0;
+    while (bits.length < dataCap * 8) { pushBits(pad[pi++ % 2], 8); }
+
+    const data = new Uint8Array(dataCap);
+    for (let i = 0; i < dataCap; i++) {
+      let v = 0; for (let b = 0; b < 8; b++) v = (v << 1) | bits[i * 8 + b];
+      data[i] = v;
+    }
+    const ec = rsEncode(data, ecLen);
+    const codewords = new Uint8Array(dataCap + ecLen);
+    codewords.set(data); codewords.set(ec, dataCap);
+
+    const mat = Array.from({ length: size }, () => new Int8Array(size)); // 0 empty, 1 dark, -1 light
+    const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+    const setMod = (r, c, dark, fn = true) => {
+      if (r < 0 || c < 0 || r >= size || c >= size) return;
+      mat[r][c] = dark ? 1 : -1;
+      if (fn) isFunc[r][c] = 1;
+    };
+
+    const drawFinder = (r0, c0) => {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+        const dark = inside && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+        setMod(r0 + r, c0 + c, dark);
+      }
+    };
+    drawFinder(0, 0); drawFinder(0, size - 7); drawFinder(size - 7, 0);
+
+    for (let i = 8; i < size - 8; i++) {
+      setMod(6, i, i % 2 === 0);
+      setMod(i, 6, i % 2 === 0);
+    }
+    if (align.length) {
+      const r0 = align[1], c0 = align[1];
+      for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) {
+        setMod(r0 + r, c0 + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
+      }
+    }
+    // Reserve format areas + dark module
+    for (let i = 0; i < 9; i++) { isFunc[8][i] = 1; isFunc[i][8] = 1; }
+    for (let i = size - 8; i < size; i++) { isFunc[8][i] = 1; isFunc[i][8] = 1; }
+    setMod(size - 8, 8, true);
+
+    // Place data bits (mask 0: (r + c) % 2 === 0)
+    let bitIdx = 0;
+    const totalBits = codewords.length * 8;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      const up = ((size - 1 - right) >> 1) % 2 === 0;
+      for (let vert = 0; vert < size; vert++) {
+        const r = up ? size - 1 - vert : vert;
+        for (let j = 0; j < 2; j++) {
+          const c = right - j;
+          if (isFunc[r][c]) continue;
+          const bit = bitIdx < totalBits ? ((codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1) : 0;
+          bitIdx++;
+          const masked = bit ^ (((r + c) % 2 === 0) ? 1 : 0);
+          setMod(r, c, masked === 1, false);
+        }
+      }
+    }
+
+    // Format info for EC-L (01) + Mask 0 (000) => 111011111000100 (0x77C4)
+    const fmt = 0x77c4;
+    for (let i = 0; i <= 5; i++) setMod(8, i, (fmt >> (14 - i)) & 1);
+    setMod(8, 7, (fmt >> 8) & 1);
+    setMod(8, 8, (fmt >> 7) & 1);
+    setMod(7, 8, (fmt >> 6) & 1);
+    for (let i = 9; i < 15; i++) setMod(14 - i, 8, (fmt >> (14 - i)) & 1);
+    for (let i = 0; i < 8; i++) setMod(size - 1 - i, 8, (fmt >> i) & 1);
+    for (let i = 8; i < 15; i++) setMod(8, size - 15 + i, (fmt >> i) & 1);
+
+    return mat;
+  }
+
+  function render(canvas, text) {
+    const mat = encode(text);
+    const n = mat.length;
+    const ctx = canvas.getContext("2d");
+    const pad = 12;
+    const cell = Math.floor((canvas.width - pad * 2) / n);
+    const off = Math.floor((canvas.width - cell * n) / 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#0f172a";
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (mat[r][c] === 1) ctx.fillRect(off + c * cell, off + r * cell, cell, cell);
+      }
+    }
+  }
+  return { render };
+})();
 
 /* ===================== STORAGE & WORDS ===================== */
 let wordBank = JSON.parse(localStorage.getItem("pp_words") || "null") || JSON.parse(JSON.stringify(DEFAULT_WORDS));
 let usedWords = new Set(JSON.parse(localStorage.getItem("pp_used") || "[]"));
 
-function saveWords() {
-  localStorage.setItem("pp_words", JSON.stringify(wordBank));
-  updateWordCount();
-}
-function saveUsed() {
-  localStorage.setItem("pp_used", JSON.stringify([...usedWords]));
-}
+function saveWords() { localStorage.setItem("pp_words", JSON.stringify(wordBank)); updateWordCount(); }
+function saveUsed() { localStorage.setItem("pp_used", JSON.stringify([...usedWords])); }
 function updateWordCount() {
   let total = 0;
   Object.values(wordBank).forEach(arr => total += arr.length);
@@ -514,54 +779,30 @@ function pickWord() {
   return item;
 }
 
-/* ===================== MINI QR GENERATOR (100% OFFLINE) ===================== */
-// Compact visual QR-like fallback + real QR matrix encoder (Version 2-4 byte mode)
-function drawSimpleQR(canvas, text) {
-  const ctx = canvas.getContext("2d");
-  const size = canvas.width;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, size, size);
-  // Deterministic visual matrix + clear URL text below
-  const n = 25;
-  const cell = Math.floor((size - 20) / n);
-  const offset = Math.floor((size - cell * n) / 2);
-  ctx.fillStyle = "#0f172a";
-
-  function finder(r, c) {
-    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
-      if (i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4)) {
-        ctx.fillRect(offset + (c + j) * cell, offset + (r + i) * cell, cell, cell);
-      }
-    }
-  }
-  finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
-
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      const inFinder = (r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8);
-      if (inFinder) continue;
-      hash = Math.imul(hash ^ (r * 31 + c * 17), 16777619);
-      if ((hash >>> 0) % 2 === 0) {
-        ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
-      }
-    }
-  }
-}
-
-/* ===================== LAN / WEBSOCKET ===================== */
+/* ===================== LAN + WAITING ROOM (100% COMPATIBLE WITH PictopaintServerPlugin) ===================== */
+const myClientId = "p_" + Math.random().toString(36).slice(2, 9);
 let ws = null;
 let lanMode = false;
+let isLanHost = false;
 let isTvMode = false;
 let lanRoom = "SALA";
+let lobbyPlayers = []; // [{ id, name, team: 0..3 or -1 (TV), host: bool }]
 
 function getPlugin() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PictopaintServer;
 }
 
+function getMyName() {
+  const inp = document.getElementById("myPlayerName");
+  const saved = (inp && inp.value.trim()) || localStorage.getItem("pp_name") || "";
+  if (saved) { localStorage.setItem("pp_name", saved); return saved; }
+  return isLanHost ? "Anfitrión" : ("Jugador " + myClientId.slice(-3).toUpperCase());
+}
+
 function openLanMenu() {
   showScreen("scrLan");
+  const savedName = localStorage.getItem("pp_name");
+  if (savedName) document.getElementById("myPlayerName").value = savedName;
   const hostInput = document.getElementById("joinHostIp");
   if (!hostInput.value && location.hostname && location.hostname !== "localhost") {
     hostInput.value = location.hostname;
@@ -571,37 +812,43 @@ function openLanMenu() {
 async function startLanHost() {
   const plugin = getPlugin();
   if (!plugin) {
-    toast("El servidor LAN solo funciona dentro del APK instalado.");
+    toast("El servidor LAN se enciende desde el APK instalado.");
     return;
   }
   try {
     const info = await plugin.startServer();
-    document.getElementById("qrBox").style.display = "flex";
+    isLanHost = true;
+    isTvMode = false;
+    lanMode = true;
+    lobbyPlayers = [{ id: myClientId, name: getMyName(), team: 0, host: true }];
+
+    document.getElementById("lobbyQrCard").style.display = "flex";
+    document.getElementById("hostLobbyControls").style.display = "flex";
+    document.getElementById("guestLobbyWait").style.display = "none";
     document.getElementById("lanUrlText").textContent = info.url;
-    drawSimpleQR(document.getElementById("qrCanvas"), info.url);
+    MiniQR.render(document.getElementById("qrCanvas"), info.url);
+
     connectWs(info.ip, info.wsPort || 8081);
-    toast("Servidor LAN encendido");
+    renderLobby();
+    showScreen("scrLobby");
+    toast("Servidor LAN activo");
   } catch (e) {
     toast("Error al iniciar servidor: " + e);
   }
 }
 
-async function stopLanHost() {
-  const plugin = getPlugin();
-  if (plugin) await plugin.stopServer();
-  if (ws) { ws.close(); ws = null; }
-  document.getElementById("qrBox").style.display = "none";
-  toast("Servidor detenido");
-}
-
 function joinLanRoom(tv) {
   const ip = document.getElementById("joinHostIp").value.trim() || location.hostname;
   if (!ip) { toast("Escribe la IP del anfitrión"); return; }
+  isLanHost = false;
   isTvMode = tv;
   lanMode = true;
+  document.getElementById("lobbyQrCard").style.display = "none";
+  document.getElementById("hostLobbyControls").style.display = "none";
+  document.getElementById("guestLobbyWait").style.display = "block";
   connectWs(ip, 8081);
-  showScreen("scrGame");
-  toast(tv ? "Conectado en Modo TV" : "Conectado a la sala LAN");
+  showScreen("scrLobby");
+  toast(tv ? "Conectado en Modo TV" : "Entrando a la sala...");
 }
 
 function connectWs(ip, port) {
@@ -609,45 +856,177 @@ function connectWs(ip, port) {
     if (ws) ws.close();
     ws = new WebSocket(`ws://${ip}:${port}`);
     ws.onopen = () => {
-      lanMode = true;
+      document.getElementById("lobbyConnBadge").textContent = "Conectado";
+      document.getElementById("lobbyConnBadge").className = "badge ok";
       ws.send(JSON.stringify({ type: "join", room: lanRoom }));
-      const b = document.getElementById("lanBadge");
-      if (b) { b.textContent = "Conectado"; b.className = "badge ok"; }
+      if (isLanHost) {
+        broadcastLobbyState();
+      } else {
+        // Uses "draw" channel so PictopaintServerPlugin relays it to the Host without needing Java changes
+        ws.send(JSON.stringify({
+          type: "draw",
+          room: lanRoom,
+          action: "lobby_hello",
+          player: { id: myClientId, name: getMyName(), tv: isTvMode }
+        }));
+      }
     };
     ws.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
         if (msg.type === "state" && msg.state) {
-          game = msg.state;
-          renderGame();
+          if (msg.state.screen === "lobby") {
+            lobbyPlayers = msg.state.lobbyPlayers || [];
+            const me = lobbyPlayers.find(p => p.id === myClientId);
+            if (me) isTvMode = (me.team === -1);
+            renderLobby();
+            if (!isLanHost && !document.getElementById("scrLobby").classList.contains("active")) {
+              showScreen("scrLobby");
+            }
+          } else if (msg.state.screen === "game" && msg.state.game) {
+            game = msg.state.game;
+            if (!document.getElementById("scrGame").classList.contains("active")) showScreen("scrGame");
+            renderGame();
+          } else if (msg.state.screen === "win" && msg.state.win) {
+            showWinScreen(msg.state.win.title, msg.state.win.stats);
+          }
         } else if (msg.type === "draw") {
-          handleRemoteDraw(msg);
+          if (msg.action === "lobby_hello" && isLanHost && msg.player) {
+            registerIncomingPlayer(msg.player);
+          } else {
+            handleRemoteDraw(msg);
+          }
         }
       } catch (e) {}
     };
     ws.onclose = () => {
-      const b = document.getElementById("lanBadge");
-      if (b) { b.textContent = "Desconectado"; b.className = "badge err"; }
+      document.getElementById("lobbyConnBadge").textContent = "Desconectado";
+      document.getElementById("lobbyConnBadge").className = "badge err";
     };
   } catch (e) {}
 }
 
-function syncState() {
+function registerIncomingPlayer(player) {
+  const existing = lobbyPlayers.find(p => p.id === player.id);
+  if (existing) {
+    existing.name = player.name;
+    if (player.tv) existing.team = -1;
+  } else {
+    const teamCount = parseInt(document.getElementById("lobbyTeamCount").value, 10) || 2;
+    let assignedTeam = -1;
+    if (!player.tv) {
+      // Balance automatically: pick the team with fewest players so 2 players => Team 1 vs Team 2, 4 players => 2v2
+      const counts = new Array(teamCount).fill(0);
+      lobbyPlayers.forEach(p => { if (p.team >= 0 && p.team < teamCount) counts[p.team]++; });
+      assignedTeam = counts.indexOf(Math.min(...counts));
+    }
+    lobbyPlayers.push({ id: player.id, name: player.name, team: assignedTeam, host: false });
+    beep(640, 0.08);
+    toast(player.name + " entró a la sala");
+  }
+  renderLobby();
+  broadcastLobbyState();
+}
+
+function autoAssignLobbyTeams() {
+  const teamCount = parseInt(document.getElementById("lobbyTeamCount").value, 10) || 2;
+  const active = lobbyPlayers.filter(p => p.team !== -1);
+  // Shuffle order lightly for fair random distribution
+  const shuffled = [...active].sort(() => Math.random() - 0.5);
+  shuffled.forEach((p, idx) => { p.team = idx % teamCount; });
+  renderLobby();
+  broadcastLobbyState();
+  toast("Equipos repartidos automáticamente");
+}
+
+function setPlayerTeamManual(playerId, val) {
+  const p = lobbyPlayers.find(x => x.id === playerId);
+  if (!p) return;
+  p.team = parseInt(val, 10);
+  renderLobby();
+  broadcastLobbyState();
+}
+
+function renderLobby() {
+  const activePlayers = lobbyPlayers.filter(p => p.team !== -1);
+  document.getElementById("lobbyCount").textContent = lobbyPlayers.length;
+  const chip = document.getElementById("lobbyModeChip");
+  if (activePlayers.length === 2) {
+    chip.textContent = "Duelo 1v1";
+    chip.className = "badge warn";
+  } else if (activePlayers.length >= 4) {
+    chip.textContent = "Equipos balanceados";
+    chip.className = "badge ok";
+  } else {
+    chip.textContent = "Esperando jugadores";
+    chip.className = "badge";
+  }
+
+  const list = document.getElementById("lobbyRoster");
+  list.innerHTML = lobbyPlayers.map(p => {
+    const color = p.team >= 0 ? TEAM_COLORS[p.team % 4] : "#94a3b8";
+    const label = p.team === -1 ? "📺 Modo TV" : ("Equipo " + (p.team + 1));
+    const control = isLanHost
+      ? `<select onchange="setPlayerTeamManual('${p.id}', this.value)">
+          <option value="0" ${p.team===0?'selected':''}>Equipo 1</option>
+          <option value="1" ${p.team===1?'selected':''}>Equipo 2</option>
+          <option value="2" ${p.team===2?'selected':''}>Equipo 3</option>
+          <option value="3" ${p.team===3?'selected':''}>Equipo 4</option>
+          <option value="-1" ${p.team===-1?'selected':''}>📺 Modo TV</option>
+        </select>`
+      : `<span class="badge" style="background:${color}22;color:${color}">${label}</span>`;
+    return `<div class="roster-row">
+      <div class="row" style="gap:8px">
+        <span class="player-dot" style="background:${color}"></span>
+        <strong>${escapeHtml(p.name)}${p.host ? " 👑" : ""}${p.id === myClientId ? " (Tú)" : ""}</strong>
+      </div>
+      ${control}
+    </div>`;
+  }).join("");
+}
+
+function broadcastLobbyState() {
   if (lanMode && ws && ws.readyState === 1) {
-    ws.send(JSON.stringify({ type: "state", room: lanRoom, state: game }));
+    ws.send(JSON.stringify({
+      type: "state",
+      room: lanRoom,
+      state: { screen: "lobby", lobbyPlayers }
+    }));
   }
 }
 
-/* ===================== GAME STATE ===================== */
+function goSetupFromLobby() {
+  const usedTeams = new Set(lobbyPlayers.filter(p => p.team >= 0).map(p => p.team));
+  const count = Math.max(2, Math.min(4, usedTeams.size || parseInt(document.getElementById("lobbyTeamCount").value, 10) || 2));
+  document.getElementById("cfgTeams").value = String(count);
+  openSetup("lan");
+}
+
+async function leaveLobby() {
+  if (isLanHost) {
+    const plugin = getPlugin();
+    if (plugin) await plugin.stopServer().catch(() => {});
+  }
+  if (ws) { ws.close(); ws = null; }
+  lanMode = false; isLanHost = false; isTvMode = false;
+  showScreen("scrHome");
+}
+
+/* ===================== SETUP & GAME STATE ===================== */
 let setupMode = "local";
 let game = null;
 let timerInt = null;
 
 function openSetup(mode) {
   setupMode = mode;
-  document.getElementById("setupModeBadge").textContent = mode === "lan" ? "Servidor LAN" : "Un Solo Teléfono";
+  document.getElementById("setupModeBadge").textContent = mode === "lan" ? "Sala LAN" : "Un Solo Teléfono";
   renderTeamInputs();
   showScreen("scrSetup");
+}
+
+function backFromSetup() {
+  if (setupMode === "lan" && lanMode) showScreen("scrLobby");
+  else showScreen("scrHome");
 }
 
 function renderTeamInputs() {
@@ -655,10 +1034,16 @@ function renderTeamInputs() {
   const box = document.getElementById("teamInputs");
   box.innerHTML = "";
   for (let i = 0; i < n; i++) {
+    const members = (setupMode === "lan")
+      ? lobbyPlayers.filter(p => p.team === i).map(p => p.name)
+      : [];
+    const defaultName = members.length === 1
+      ? members[0]
+      : (members.length > 1 ? `Equipo ${i + 1} (${members.join(", ")})` : `Equipo ${i + 1}`);
     const inp = document.createElement("input");
     inp.type = "text";
     inp.id = "teamName_" + i;
-    inp.value = "Equipo " + (i + 1);
+    inp.value = defaultName;
     box.appendChild(inp);
   }
 }
@@ -688,57 +1073,75 @@ function startGame() {
     });
   }
   const tileCount = parseInt(document.getElementById("cfgTiles").value, 10);
+  const activeLanPlayers = lobbyPlayers.filter(p => p.team >= 0).length;
   game = {
     mode: setupMode,
+    isDuel: (setupMode === "lan" && activeLanPlayers === 2),
     teams,
     tiles: buildTiles(tileCount),
     diceType: document.getElementById("cfgDice").value,
     medium: document.getElementById("cfgMedium").value,
     baseTime: parseInt(document.getElementById("cfgTime").value, 10),
     turnIdx: 0,
-    phase: "dice", // dice | spy | ready | draw
+    phase: "dice",
     pendingSteps: 0,
     currentWord: null,
-    timeLeft: 60,
+    timeLeft: parseInt(document.getElementById("cfgTime").value, 10),
     specialActive: null
   };
   showScreen("scrGame");
   renderGame();
-  syncState();
+  syncGameState();
+}
+
+function syncGameState() {
+  if (lanMode && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({
+      type: "state",
+      room: lanRoom,
+      state: { screen: "game", game }
+    }));
+  }
 }
 
 function renderGame() {
   if (!game) return;
   const team = game.teams[game.turnIdx];
-  document.getElementById("turnTeamBadge").textContent = "Turno: " + team.name;
+  document.getElementById("turnTeamBadge").textContent = (game.isDuel ? "1v1 · " : "") + team.name;
   document.getElementById("turnTeamBadge").style.background = team.color + "33";
   document.getElementById("turnTeamBadge").style.color = team.color;
   document.getElementById("timerBadge").textContent = game.timeLeft + "s";
   document.getElementById("fsTimer").textContent = game.timeLeft + "s";
 
-  // Scores
   const strip = document.getElementById("scoreStrip");
   strip.innerHTML = game.teams.map((t, idx) => `
-    <div class="badge" style="background:${t.color}22;color:${t.color};border:${idx===game.turnIdx?'1px solid '+t.color:'none'}">
-      ● ${t.name}: ${t.pos}/${game.tiles.length}
+    <div class="badge" style="background:${t.color}22;color:${t.color};border:${idx===game.turnIdx?'1.5px solid '+t.color:'1px solid transparent'}">
+      ● ${escapeHtml(t.name)}: ${t.pos}/${game.tiles.length}
     </div>
   `).join("");
 
-  // Board
+  // Serpentine board rendering
   const grid = document.getElementById("boardGrid");
   const spLabels = { all: "Todos", flash: "⚡", challenge: "✋", steal: "🎯", goal: "🏆" };
-  grid.innerHTML = game.tiles.map(t => {
+  const ordered = [];
+  for (let row = 0; row < Math.ceil(game.tiles.length / 5); row++) {
+    const slice = game.tiles.slice(row * 5, row * 5 + 5);
+    if (row % 2 === 1) slice.reverse();
+    ordered.push(...slice);
+  }
+  grid.innerHTML = ordered.map(t => {
     const cls = t.special ? "tile special-" + t.special : "tile";
-    const toks = game.teams.filter(tm => tm.pos === t.num).map(tm =>
-      `<span class="token" style="background:${tm.color}"></span>`
-    ).join("");
+    const toks = game.teams.map((tm, idx) => {
+      if (tm.pos !== t.num) return "";
+      const activeCls = idx === game.turnIdx ? " active-turn" : "";
+      return `<span class="token${activeCls}" style="background:${tm.color};color:${tm.color}"></span>`;
+    }).join("");
     return `<div class="${cls}">
       <div class="row between"><span>${t.num}</span><span>${t.special ? spLabels[t.special] : ""}</span></div>
       <div class="tokens">${toks}</div>
     </div>`;
   }).join("");
 
-  // Panels
   document.getElementById("turnPanel").style.display = game.phase === "draw" ? "none" : "flex";
   document.getElementById("drawStage").style.display = game.phase === "draw" ? "flex" : "none";
   document.getElementById("diceArea").style.display = game.phase === "dice" ? "flex" : "none";
@@ -747,16 +1150,18 @@ function renderGame() {
 
   if (game.phase === "dice") {
     document.getElementById("phaseTitle").textContent = `Turno de ${team.name}`;
-    document.getElementById("phaseDesc").textContent = "Lanza el dado para definir cuánto avanzan si adivinan.";
+    document.getElementById("phaseDesc").textContent = game.isDuel
+      ? "Modo Duelo 1v1: dibuja para que el otro jugador adivine antes de que acabe el tiempo."
+      : "Lanza el dado para definir cuántas casillas avanzan si adivinan.";
     const isPhys = game.diceType === "physical";
     document.getElementById("virtualDiceBtns").style.display = isPhys ? "none" : "flex";
     document.getElementById("physicalDiceBtns").style.display = isPhys ? "flex" : "none";
   } else if (game.phase === "spy") {
-    document.getElementById("phaseTitle").textContent = `Pasa el teléfono a ${team.name}`;
-    document.getElementById("phaseDesc").textContent = `Avance en juego: +${game.pendingSteps} casillas` + (game.specialActive ? ` (${game.specialActive})` : "");
+    document.getElementById("phaseTitle").textContent = `Turno de dibujo: ${team.name}`;
+    document.getElementById("phaseDesc").textContent = `Avance en juego: +${game.pendingSteps} casillas` + (game.specialActive ? ` · Especial: ${game.specialActive}` : "");
   } else if (game.phase === "ready") {
     document.getElementById("phaseTitle").textContent = "Tu palabra secreta";
-    document.getElementById("phaseDesc").textContent = "Memorízala antes de empezar.";
+    document.getElementById("phaseDesc").textContent = "Memorízala antes de iniciar el reloj.";
     document.getElementById("catBadge").textContent = game.currentWord.cat;
     document.getElementById("wordDisplay").textContent = isTvMode ? "••••••" : game.currentWord.word;
     document.getElementById("btnWildSwap").disabled = !team.wildcards.swap;
@@ -774,14 +1179,14 @@ function rollVirtualDice() {
   const max = game.diceType === "virtual4" ? 4 : 6;
   const box = document.getElementById("diceBox");
   box.classList.add("rolling");
-  beep(420, 0.06);
+  beep(420, 0.06); vibrate(20);
   setTimeout(() => {
     box.classList.remove("rolling");
     const val = Math.floor(Math.random() * max) + 1;
     box.textContent = val;
-    beep(680, 0.1);
+    beep(680, 0.1); vibrate(35);
     applyDice(val);
-  }, 550);
+  }, 520);
 }
 
 function applyDice(val) {
@@ -794,7 +1199,7 @@ function applyDice(val) {
   game.currentWord = pickWord();
   game.phase = "spy";
   renderGame();
-  syncState();
+  syncGameState();
 }
 
 function revealWordCard() {
@@ -807,6 +1212,7 @@ function useWildcard(type) {
   const team = game.teams[game.turnIdx];
   if (!team.wildcards[type]) return;
   team.wildcards[type] = false;
+  vibrate(25);
   if (type === "swap") {
     game.currentWord = pickWord();
     toast("Palabra cambiada");
@@ -817,7 +1223,7 @@ function useWildcard(type) {
     toast("Sabotaje activado para el siguiente turno");
   }
   renderGame();
-  syncState();
+  syncGameState();
 }
 
 function beginDrawingTurn() {
@@ -832,7 +1238,7 @@ function beginDrawingTurn() {
     setTimeout(resizeCanvas, 60);
   }
   startTimer();
-  syncState();
+  syncGameState();
 }
 
 function exitDrawFs() {
@@ -858,7 +1264,7 @@ function startTimer() {
     if (game.timeLeft <= 5 && game.timeLeft > 0) beep(780, 0.06);
     if (game.timeLeft <= 0) {
       clearInterval(timerInt);
-      beep(240, 0.35, "sawtooth");
+      beep(240, 0.35, "sawtooth"); vibrate(120);
       toast("¡Se acabó el tiempo!");
       finishTurn(false);
     }
@@ -870,15 +1276,17 @@ function finishTurn(guessed) {
   exitDrawFs();
   const team = game.teams[game.turnIdx];
   if (guessed) {
-    beep(880, 0.16);
+    beep(880, 0.16); vibrate(40);
     const bonus = game.specialActive === "flash" ? 1 : 0;
     team.pos = Math.min(game.tiles.length, team.pos + game.pendingSteps + bonus);
     team.hits++;
     if (team.pos >= game.tiles.length) {
-      document.getElementById("winTitle").textContent = `¡${team.name} gana!`;
-      document.getElementById("winStats").textContent = `Aciertos totales: ${team.hits}`;
-      showScreen("scrWin");
-      syncState();
+      const title = `¡${team.name} gana!`;
+      const stats = `Aciertos totales: ${team.hits}`;
+      if (lanMode && ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: "state", room: lanRoom, state: { screen: "win", win: { title, stats } } }));
+      }
+      showWinScreen(title, stats);
       return;
     }
   } else {
@@ -889,13 +1297,65 @@ function finishTurn(guessed) {
   game.timeLeft = game.baseTime;
   document.getElementById("diceBox").textContent = "🎲";
   renderGame();
-  syncState();
+  syncGameState();
+}
+
+function showWinScreen(title, stats) {
+  clearInterval(timerInt);
+  exitDrawFs();
+  document.getElementById("winTitle").textContent = title;
+  document.getElementById("winStats").textContent = stats;
+  showScreen("scrWin");
+  launchConfetti();
+}
+
+function returnHomeFromWin() {
+  stopConfetti();
+  showScreen("scrHome");
 }
 
 function confirmExit() {
   clearInterval(timerInt);
   exitDrawFs();
-  showScreen("scrHome");
+  if (lanMode && isLanHost) showScreen("scrLobby");
+  else showScreen("scrHome");
+}
+
+/* ===================== CONFETTI ===================== */
+let confettiRaf = null;
+function launchConfetti() {
+  const c = document.getElementById("confettiCanvas");
+  c.style.display = "block";
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  const x = c.getContext("2d");
+  const pieces = Array.from({ length: 90 }, () => ({
+    x: Math.random() * c.width,
+    y: -20 - Math.random() * c.height * 0.6,
+    w: 7 + Math.random() * 6,
+    h: 5 + Math.random() * 5,
+    vy: 2.5 + Math.random() * 3.5,
+    vx: (Math.random() - 0.5) * 2.2,
+    rot: Math.random() * 6,
+    vr: (Math.random() - 0.5) * 0.2,
+    col: TEAM_COLORS[Math.floor(Math.random() * TEAM_COLORS.length)]
+  }));
+  const tick = () => {
+    x.clearRect(0, 0, c.width, c.height);
+    pieces.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      if (p.y > c.height + 20) p.y = -20;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.rot);
+      x.fillStyle = p.col; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      x.restore();
+    });
+    confettiRaf = requestAnimationFrame(tick);
+  };
+  cancelAnimationFrame(confettiRaf);
+  tick();
+}
+function stopConfetti() {
+  cancelAnimationFrame(confettiRaf);
+  document.getElementById("confettiCanvas").style.display = "none";
 }
 
 /* ===================== SMOOTH BEZIER CANVAS ===================== */
@@ -1064,6 +1524,9 @@ function toast(msg) {
   t.textContent = msg; t.style.display = "block";
   clearTimeout(t._tm);
   t._tm = setTimeout(() => t.style.display = "none", 2600);
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
 
 window.addEventListener("resize", resizeCanvas);
