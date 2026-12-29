@@ -300,6 +300,10 @@ function syncSetupSegments() {
 }
 
 function openSetup(mode) {
+  if (typeof isUpdateModalLocked === "function" && isUpdateModalLocked()) {
+    if (typeof toast === "function") toast("Actualiza Drawdle para continuar", "warn");
+    return;
+  }
   setupMode = mode;
   const badgeEl = document.getElementById("setupModeBadge");
   if (badgeEl) {
