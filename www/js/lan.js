@@ -1,4 +1,4 @@
-/* ===================== LAN SESSION, HEARTBEAT, PRESENCE & RELOAD RECOVERY ===================== */
+/* ===================== LAN SESSION, HEARTBEAT, PRESENCE, SECRETS & RELOAD RECOVERY ===================== */
 
 const SESSION_ID_KEY = "drawdle_client_id";
 const SESSION_LAN_KEY = "drawdle_lan_session";
@@ -29,10 +29,12 @@ let lanStatus = "idle"; // "idle" | "connecting" | "connected" | "reconnecting" 
 let intentionalDisconnect = false;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
+let initialConnectTimer = null;
 let heartbeatTimer = null;
 let lastRxAt = 0;
 let lobbyPlayers = [];
-let lobbyDisconnectTimers = new Map(); // clientId -> timeout
+let lobbyDisconnectTimers = new Map();
+let myLanSecret = null; // Delivered strictly to target client via WS "secret" channel
 
 // Keeps atomic compatibility with native PictopaintServerPlugin.java
 const getPlugin = () =>
@@ -40,16 +42,29 @@ const getPlugin = () =>
   window.Capacitor.Plugins &&
   window.Capacitor.Plugins.PictopaintServer;
 
+function sanitizeHostIp(raw) {
+  let s = String(raw || "").trim();
+  if (!s) return "";
+  s = s.replace(/^[a-zA-Z]+:\/\//, "");
+  s = s.split("/")[0].split("?")[0].split("#")[0];
+  if (s.includes(":")) {
+    const parts = s.split(":");
+    if (parts.length === 2) s = parts[0];
+  }
+  return s.trim();
+}
+
 function getMyName() {
   const inp = document.getElementById("myPlayerName");
   const typed = inp && inp.value.trim();
   if (typed) {
-    try { localStorage.setItem("pp_name", typed); } catch (_) {}
-    return typed;
+    const clean = typed.slice(0, 22);
+    try { localStorage.setItem("pp_name", clean); } catch (_) {}
+    return clean;
   }
   try {
     const saved = localStorage.getItem("pp_name");
-    if (saved && saved.trim()) return saved.trim();
+    if (saved && saved.trim()) return saved.trim().slice(0, 22);
   } catch (_) {}
   return isLanHost ? "Anfitrión" : ("Jugador " + myClientId.slice(-3).toUpperCase());
 }
@@ -72,6 +87,10 @@ function saveGuestSession() {
 
 function clearGuestSession() {
   try { sessionStorage.removeItem(SESSION_LAN_KEY); } catch (_) {}
+}
+
+function syncTvBodyClass() {
+  document.body.classList.toggle("tv-mode", lanMode && isTvMode);
 }
 
 function setConnStatus(status, label) {
@@ -99,6 +118,7 @@ function setConnStatus(status, label) {
 
   const pill = document.getElementById("globalConnPill");
   document.body.classList.toggle("lan-active", lanMode);
+  syncTvBodyClass();
   if (pill) {
     if (!lanMode) {
       pill.style.display = "none";
@@ -132,6 +152,34 @@ function openLanMenu() {
   }
 }
 
+function updateHostQrCard(info) {
+  const noWifi = document.getElementById("noWifiWarning");
+  const isLoopback = !info || !info.ip || info.ip === "127.0.0.1";
+  if (noWifi) noWifi.style.display = isLoopback ? "flex" : "none";
+  const urlEl = document.getElementById("lanUrlText");
+  if (urlEl) urlEl.textContent = info.url;
+  MiniQR.render(document.getElementById("qrCanvas"), info.url);
+}
+
+async function refreshHostNetwork() {
+  const pl = getPlugin();
+  if (!pl || typeof pl.getServerInfo !== "function") return;
+  try {
+    const info = await pl.getServerInfo();
+    if (info && info.ip) {
+      lanHostIp = info.ip;
+      updateHostQrCard(info);
+      if (info.ip === "127.0.0.1") {
+        toast("Aún sin Wi-Fi o Zona Wi-Fi detectada", "warn");
+      } else {
+        toast(`IP actualizada: ${info.ip}`, "ok");
+      }
+    }
+  } catch (_) {
+    toast("No se pudo actualizar la IP", "err");
+  }
+}
+
 async function startLanHost() {
   const plugin = getPlugin();
   if (!plugin) {
@@ -147,6 +195,7 @@ async function startLanHost() {
     lanMode = true;
     lanHostIp = info.ip;
     lanWsPort = info.wsPort || 8081;
+    myLanSecret = null;
 
     lobbyPlayers = [{
       id: myClientId,
@@ -159,24 +208,26 @@ async function startLanHost() {
     document.getElementById("lobbyQrCard").style.display = "flex";
     document.getElementById("hostLobbyControls").style.display = "flex";
     document.getElementById("guestLobbyWait").style.display = "none";
-    document.getElementById("lanUrlText").textContent = info.url;
-    MiniQR.render(document.getElementById("qrCanvas"), info.url);
+    document.getElementById("guestConnHelp").style.display = "none";
+    updateHostQrCard(info);
 
     connectWs(lanHostIp, lanWsPort);
     renderLobby();
     showScreen("scrLobby");
-    toast("Servidor LAN activo", "ok");
+    toast(info.ip === "127.0.0.1" ? "Enciende Wi-Fi o Zona Wi-Fi y pulsa Refrescar IP" : "Servidor LAN activo", info.ip === "127.0.0.1" ? "warn" : "ok");
   } catch (e) {
     toast("Error al iniciar servidor: " + e, "err");
   }
 }
 
 function joinLanRoom(tv) {
-  const ip = (document.getElementById("joinHostIp").value || "").trim() || location.hostname;
+  const rawIp = document.getElementById("joinHostIp").value || location.hostname;
+  const ip = sanitizeHostIp(rawIp);
   if (!ip) {
-    toast("Escribe la IP del anfitrión", "warn");
+    toast("Escribe la IP válida del anfitrión (ej. 192.168.1.15)", "warn");
     return;
   }
+  document.getElementById("joinHostIp").value = ip;
   try { localStorage.setItem(LAST_IP_KEY, ip); } catch (_) {}
 
   intentionalDisconnect = false;
@@ -185,20 +236,37 @@ function joinLanRoom(tv) {
   lanMode = true;
   lanHostIp = ip;
   lanWsPort = 8081;
+  myLanSecret = null;
 
   const myName = getMyName();
   saveGuestSession();
 
   document.getElementById("lobbyQrCard").style.display = "none";
   document.getElementById("hostLobbyControls").style.display = "none";
+  document.getElementById("guestConnHelp").style.display = "none";
   document.getElementById("guestLobbyWait").style.display = "block";
   document.getElementById("guestLobbyWait").textContent = tv
     ? "Modo TV conectado. Esperando a que el anfitrión inicie la partida..."
     : "Esperando a que el anfitrión elija el modo e inicie la partida...";
 
+  clearTimeout(initialConnectTimer);
+  initialConnectTimer = setTimeout(() => {
+    if (lanMode && !isLanHost && lanStatus !== "connected") {
+      const help = document.getElementById("guestConnHelp");
+      const ipTxt = document.getElementById("guestHelpIp");
+      if (ipTxt) ipTxt.textContent = lanHostIp;
+      if (help) help.style.display = "flex";
+    }
+  }, 7000);
+
   connectWs(lanHostIp, lanWsPort);
   showScreen("scrLobby");
   toast(tv ? `Modo TV conectando como ${myName}...` : "Entrando a la sala...");
+}
+
+async function editHostIpFromLobby() {
+  await teardownLan();
+  openLanMenu();
 }
 
 function restoreLanSessionIfPresent() {
@@ -213,9 +281,10 @@ function restoreLanSessionIfPresent() {
   isLanHost = false;
   isTvMode = !!saved.isTv;
   lanMode = true;
-  lanHostIp = saved.hostIp;
+  lanHostIp = sanitizeHostIp(saved.hostIp) || saved.hostIp;
   lanWsPort = saved.wsPort || 8081;
   lanRoom = saved.room || "SALA";
+  myLanSecret = null;
   if (saved.name) {
     const inp = document.getElementById("myPlayerName");
     if (inp) inp.value = saved.name;
@@ -259,6 +328,26 @@ function sendAction(action, payload = {}) {
   });
 }
 
+function sendSecretToClient(targetClientId, payload) {
+  if (!lanMode || !isLanHost || !targetClientId) return;
+  if (targetClientId === myClientId) {
+    myLanSecret = payload;
+    return;
+  }
+  sendWs({
+    type: "secret",
+    room: lanRoom,
+    targetClientId,
+    payload
+  });
+}
+
+function clearRoomSecrets() {
+  myLanSecret = null;
+  if (!lanMode || !isLanHost) return;
+  sendWs({ type: "secret", room: lanRoom, clearSecrets: true });
+}
+
 function broadcastState(stateObj, opts = {}) {
   if (!lanMode || !isLanHost) return;
   sendWs({
@@ -267,6 +356,7 @@ function broadcastState(stateObj, opts = {}) {
     activeDrawerId: opts.activeDrawerId !== undefined ? opts.activeDrawerId : getCurrentActiveDrawerId(),
     clearDrawHistory: !!opts.clearDrawHistory,
     clearImpHistory: !!opts.clearImpHistory,
+    clearSecrets: !!opts.clearSecrets,
     state: stateObj
   });
 }
@@ -354,6 +444,9 @@ function connectWs(ip, port) {
 
     socket.onopen = () => {
       if (ws !== socket) return;
+      clearTimeout(initialConnectTimer);
+      const help = document.getElementById("guestConnHelp");
+      if (help) help.style.display = "none";
       reconnectAttempts = 0;
       lastRxAt = Date.now();
       setConnStatus("connected");
@@ -388,9 +481,7 @@ function connectWs(ip, port) {
       } catch (e) {}
     };
 
-    socket.onerror = () => {
-      // onclose will trigger reconnection cleanly
-    };
+    socket.onerror = () => {};
 
     socket.onclose = () => {
       if (ws !== socket) return;
@@ -412,7 +503,13 @@ function connectWs(ip, port) {
 function handleWsMessage(msg) {
   if (!msg || !msg.type) return;
 
-  if (msg.type === "pong") {
+  if (msg.type === "pong") return;
+
+  if (msg.type === "secret" && msg.payload) {
+    if (!isLanHost) {
+      myLanSecret = msg.payload;
+      if (typeof onSecretReceived === "function") onSecretReceived(msg.payload);
+    }
     return;
   }
 
@@ -443,7 +540,7 @@ function handleWsMessage(msg) {
   }
 
   if (msg.type === "state" && msg.state) {
-    if (isLanHost) return; // Host is authoritative and never double-applies its own broadcast
+    if (isLanHost) return;
     applyRemoteState(msg.state);
     return;
   }
@@ -471,6 +568,7 @@ function applyRemoteState(st) {
     lobbyPlayers = st.lobbyPlayers;
     const me = lobbyPlayers.find((p) => p.id === myClientId);
     if (me) isTvMode = me.team === -1;
+    syncTvBodyClass();
   }
 
   if (Array.isArray(st.museumGallery) && typeof setMuseumGalleryFromSync === "function") {
@@ -478,6 +576,7 @@ function applyRemoteState(st) {
   }
 
   if (st.screen === "lobby") {
+    myLanSecret = null;
     if (typeof stopAllGameTimers === "function") stopAllGameTimers();
     if (typeof exitDrawFs === "function") exitDrawFs();
     renderLobby();
@@ -533,11 +632,9 @@ function handlePresenceMessage(msg) {
     const existing = lobbyPlayers.find((p) => p.id === msg.clientId);
     if (existing) {
       existing.online = true;
-      if (msg.name) existing.name = msg.name;
+      if (msg.name) existing.name = deduplicateName(msg.name, msg.clientId);
       syncMemberOnlineStatus(msg.clientId, true);
-      if (!isMatchActive()) {
-        renderLobby();
-      }
+      if (!isMatchActive()) renderLobby();
       toast(`${existing.name} se reconectó`, "ok");
     } else {
       registerIncomingPlayer({
@@ -546,7 +643,7 @@ function handlePresenceMessage(msg) {
         tv: !!msg.isTv
       });
     }
-    syncCurrentScreenToRoom();
+    syncCurrentScreenToRoom({ includeMuseum: true, reSendSecretsFor: msg.clientId });
     return;
   }
 
@@ -557,12 +654,10 @@ function handlePresenceMessage(msg) {
     syncMemberOnlineStatus(msg.clientId, false);
 
     if (isMatchActive()) {
-      // Mid-game: keep slot so reload recovery restores them cleanly
       if (typeof onMatchPlayerPresenceChanged === "function") {
         onMatchPlayerPresenceChanged(p);
       }
     } else {
-      // Lobby: allow 8s grace for accidental reload, then purge ghost
       renderLobby();
       broadcastLobbyState();
       cancelDisconnectTimer(msg.clientId);
@@ -579,6 +674,17 @@ function handlePresenceMessage(msg) {
       lobbyDisconnectTimers.set(msg.clientId, tm);
     }
   }
+}
+
+function deduplicateName(rawName, selfId) {
+  const base = String(rawName || "Jugador").trim().slice(0, 20) || "Jugador";
+  const taken = new Set(
+    lobbyPlayers.filter((p) => p.id !== selfId).map((p) => p.name.toLowerCase())
+  );
+  if (!taken.has(base.toLowerCase())) return base;
+  let n = 2;
+  while (taken.has(`${base} (${n})`.toLowerCase())) n++;
+  return `${base} (${n})`;
 }
 
 function cancelDisconnectTimer(clientId) {
@@ -620,16 +726,22 @@ function isMatchActive() {
   );
 }
 
-function syncCurrentScreenToRoom() {
+function syncCurrentScreenToRoom(opts = {}) {
   if (!isLanHost) return;
   const scrGame = document.getElementById("scrGame");
   const scrImp = document.getElementById("scrImpostor");
   const scrWin = document.getElementById("scrWin");
 
   if (scrGame && scrGame.classList.contains("active") && typeof game !== "undefined" && game) {
-    syncGameState();
+    syncGameState({ includeMuseum: !!opts.includeMuseum });
+    if (opts.reSendSecretsFor && typeof sendActiveBoardSecretIfMatch === "function") {
+      sendActiveBoardSecretIfMatch(opts.reSendSecretsFor);
+    }
   } else if (scrImp && scrImp.classList.contains("active") && typeof imp !== "undefined" && imp) {
     syncImpostorState();
+    if (opts.reSendSecretsFor && typeof sendImpostorSecretTo === "function") {
+      sendImpostorSecretTo(opts.reSendSecretsFor);
+    }
   } else if (scrWin && scrWin.classList.contains("active") && typeof lastWinPayload !== "undefined" && lastWinPayload) {
     broadcastState({
       screen: "win",
@@ -649,7 +761,7 @@ function registerIncomingPlayer(player) {
 
   const ex = lobbyPlayers.find((p) => p.id === player.id);
   if (ex) {
-    ex.name = player.name || ex.name;
+    ex.name = deduplicateName(player.name || ex.name, player.id);
     ex.online = true;
     if (typeof player.tv === "boolean" && !isMatchActive()) {
       if (player.tv) ex.team = -1;
@@ -658,15 +770,16 @@ function registerIncomingPlayer(player) {
     syncMemberOnlineStatus(player.id, true);
   } else {
     const assigned = player.tv ? -1 : pickSmallestTeam();
+    const safeName = deduplicateName(player.name || "Jugador", player.id);
     lobbyPlayers.push({
       id: player.id,
-      name: player.name || "Jugador",
+      name: safeName,
       team: assigned,
       host: false,
       online: true
     });
     beep(640, 0.08);
-    toast(`${player.name || "Jugador"} entró a la sala`, "ok");
+    toast(`${safeName} entró a la sala`, "ok");
   }
 
   if (!isMatchActive()) {
@@ -716,6 +829,25 @@ function setPlayerTeamManual(id, val) {
   broadcastLobbyState();
 }
 
+function normalizeActiveLobbyTeams() {
+  const usedSorted = [...new Set(lobbyPlayers.filter((p) => p.team >= 0).map((p) => p.team))].sort((a, b) => a - b);
+  if (usedSorted.length === 0) return 2;
+  let changed = false;
+  const map = {};
+  usedSorted.forEach((oldIdx, newIdx) => {
+    map[oldIdx] = newIdx;
+    if (oldIdx !== newIdx) changed = true;
+  });
+  if (changed) {
+    lobbyPlayers.forEach((p) => {
+      if (p.team >= 0 && map[p.team] !== undefined) p.team = map[p.team];
+    });
+    renderLobby();
+    broadcastLobbyState();
+  }
+  return usedSorted.length;
+}
+
 function renderLobby() {
   const activePlayers = lobbyPlayers.filter((p) => p.team !== -1);
   const countEl = document.getElementById("lobbyCount");
@@ -735,7 +867,6 @@ function renderLobby() {
     }
   }
 
-  // Team summary pills
   const summaryEl = document.getElementById("lobbyTeamSummary");
   if (summaryEl) {
     const counts = [0, 0, 0, 0];
@@ -750,9 +881,7 @@ function renderLobby() {
         parts.push(`<span class="badge" style="background:${TEAM_COLORS[idx]}1f;color:${TEAM_COLORS[idx]}">Eq ${idx + 1}: ${c}</span>`);
       }
     });
-    if (tvCount > 0) {
-      parts.push(`<span class="badge neutral">TV: ${tvCount}</span>`);
-    }
+    if (tvCount > 0) parts.push(`<span class="badge neutral">TV: ${tvCount}</span>`);
     summaryEl.innerHTML = parts.join("");
   }
 
@@ -787,16 +916,21 @@ function renderLobby() {
 
 function broadcastLobbyState() {
   if (!isLanHost) return;
-  broadcastState({ screen: "lobby", lobbyPlayers }, { activeDrawerId: "" });
+  broadcastState({ screen: "lobby", lobbyPlayers }, { activeDrawerId: "", clearSecrets: true });
 }
 
 function goSetupFromLobby() {
-  const used = new Set(lobbyPlayers.filter((p) => p.team >= 0).map((p) => p.team));
-  if (used.size < 2 && lobbyPlayers.filter((p) => p.team >= 0).length >= 2) {
-    autoAssignLobbyTeams();
+  const activeCount = lobbyPlayers.filter((p) => p.team >= 0).length;
+  if (activeCount < 2) {
+    toast("Se necesitan al menos 2 jugadores activos para iniciar", "warn");
+    return;
   }
-  const updatedUsed = new Set(lobbyPlayers.filter((p) => p.team >= 0).map((p) => p.team));
-  document.getElementById("cfgTeams").value = String(Math.max(2, Math.min(4, updatedUsed.size || 2)));
+  let usedCount = normalizeActiveLobbyTeams();
+  if (usedCount < 2) {
+    autoAssignLobbyTeams();
+    usedCount = normalizeActiveLobbyTeams();
+  }
+  document.getElementById("cfgTeams").value = String(Math.max(2, Math.min(4, usedCount)));
   openSetup("lan");
 }
 
@@ -809,18 +943,18 @@ async function leaveLobby() {
 }
 
 async function teardownLan() {
+  clearTimeout(initialConnectTimer);
   intentionalDisconnect = true;
   clearReconnectTimer();
   stopHeartbeat();
   clearAllDisconnectTimers();
   clearGuestSession();
+  myLanSecret = null;
   if (typeof stopAllGameTimers === "function") stopAllGameTimers();
 
   if (isLanHost) {
     const pl = getPlugin();
-    if (pl) {
-      await pl.stopServer().catch(() => {});
-    }
+    if (pl) await pl.stopServer().catch(() => {});
   }
   if (ws) {
     const old = ws;
@@ -832,5 +966,6 @@ async function teardownLan() {
   isLanHost = false;
   isTvMode = false;
   lobbyPlayers = [];
+  syncTvBodyClass();
   setConnStatus("idle");
 }

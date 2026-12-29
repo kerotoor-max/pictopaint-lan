@@ -1,4 +1,4 @@
-name: Build Drawdle Android APK
+name: Build Drawdle Android APK & Play Bundle
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
 
     steps:
@@ -30,20 +30,23 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Ensure Pillow for icon generation
+      - name: Ensure Pillow for icon and splash generation
         run: |
           python3 -c "import PIL" 2>/dev/null || pip3 install --quiet Pillow
 
-      - name: Decode optional custom release keystore from secrets
+      - name: Decode optional signing keystores from secrets
         env:
           DRAW_KEYSTORE_BASE64: ${{ secrets.DRAW_KEYSTORE_BASE64 }}
+          PLAY_KEYSTORE_BASE64: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$DRAW_KEYSTORE_BASE64" ]; then
             printf '%s' "$DRAW_KEYSTORE_BASE64" | base64 --decode > native/release.keystore
             echo "DRAW_KEYSTORE_PATH=native/release.keystore" >> "$GITHUB_ENV"
-            echo "Using custom signing keystore from GitHub Secrets."
-          else
-            echo "Using persistent repository keystore (native/drawdle-debug.keystore)."
+          fi
+          if [ -n "$PLAY_KEYSTORE_BASE64" ]; then
+            printf '%s' "$PLAY_KEYSTORE_BASE64" | base64 --decode > native/play-upload.keystore
+            echo "PLAY_KEYSTORE_PATH=native/play-upload.keystore" >> "$GITHUB_ENV"
+            echo "HAS_PLAY_KEYSTORE=true" >> "$GITHUB_ENV"
           fi
 
       - name: Install dependencies
@@ -61,28 +64,44 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure native LAN plugin, updater, manifest, versioning, signing and Drawdle icon
+      - name: Configure native plugins, flavors, API 35, R8, icons and splash
         env:
           DRAW_KEYSTORE_PASSWORD: ${{ secrets.DRAW_KEYSTORE_PASSWORD }}
           DRAW_KEY_ALIAS: ${{ secrets.DRAW_KEY_ALIAS }}
           DRAW_KEY_PASSWORD: ${{ secrets.DRAW_KEY_PASSWORD }}
+          PLAY_KEYSTORE_PASSWORD: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.PLAY_KEY_PASSWORD }}
         run: |
           node scripts/configure-android.mjs --write-update-json update.json
 
-      - name: Build signed Drawdle APK
+      - name: Build sideload APK and Google Play AAB
         env:
           DRAW_KEYSTORE_PASSWORD: ${{ secrets.DRAW_KEYSTORE_PASSWORD }}
           DRAW_KEY_ALIAS: ${{ secrets.DRAW_KEY_ALIAS }}
           DRAW_KEY_PASSWORD: ${{ secrets.DRAW_KEY_PASSWORD }}
+          PLAY_KEYSTORE_PASSWORD: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.PLAY_KEY_PASSWORD }}
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug
+          ./gradlew assembleSideloadDebug
+          if [ "${HAS_PLAY_KEYSTORE:-false}" = "true" ]; then
+            ./gradlew bundlePlayRelease
+          else
+            ./gradlew bundlePlayDebug
+          fi
           cd ..
-          cp android/app/build/outputs/apk/debug/app-debug.apk Drawdle.apk
-          ls -lh Drawdle.apk update.json
+          cp android/app/build/outputs/apk/sideload/debug/app-sideload-debug.apk Drawdle.apk
+          if [ "${HAS_PLAY_KEYSTORE:-false}" = "true" ]; then
+            cp android/app/build/outputs/bundle/playRelease/app-play-release.aab Drawdle-play.aab
+          else
+            cp android/app/build/outputs/bundle/playDebug/app-play-debug.aab Drawdle-play.aab
+          fi
+          ls -lh Drawdle.apk Drawdle-play.aab update.json
 
-      - name: Upload Drawdle APK artifact
+      - name: Upload sideload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Drawdle-debug-apk
@@ -91,7 +110,14 @@ jobs:
             update.json
           retention-days: 30
 
-      - name: Publish GitHub Release for in-app updates
+      - name: Upload Google Play AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Drawdle-play-bundle
+          path: Drawdle-play.aab
+          retention-days: 30
+
+      - name: Publish GitHub Release for sideload in-app updates
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,8 +133,8 @@ jobs:
           NOTES=$(cat <<EOF
           Actualización oficial de **Drawdle v${VERSION}** (build \`${GITHUB_RUN_NUMBER}\`, versionCode \`${VERSION_CODE}\`).
 
-          - Instala **Drawdle.apk** sobre tu versión anterior sin desinstalar para conservar tu banco de palabras.
-          - También puedes actualizar desde la propia app en **Inicio → Buscar actualización**.
+          - **Sideload APK (\`Drawdle.apk\`):** instala encima de tu versión anterior sin desinstalar para conservar tu banco de palabras y jugadores locales.
+          - **Google Play Bundle (\`Drawdle-play.aab\`):** flavor \`play\` sin \`REQUEST_INSTALL_PACKAGES\`, API 35 y R8 listo para Play Console.
           - 100% offline en red LAN local · powered by tskt
           EOF
           )

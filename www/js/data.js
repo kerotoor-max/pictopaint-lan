@@ -1,18 +1,17 @@
-/* ===================== DRAWDLE WORD BANK, CONSTANTS & AUDIO ===================== */
+/* ===================== DRAWDLE WORD PACKS, SETTINGS, AUDIO & WORD MANAGER ===================== */
+
 const DEFAULT_WORDS = {
-  "Comida y Bebida": [
-    "Arepa","Empanada","Cachapa","Tequeño","Hallaca","Pabellón","Patacón","Tajada","Queso de mano","Caraotas",
-    "Sancocho","Mondongo","Asado negro","Pollo a la brasa","Chicha","Papelón con limón","Malta","Café con leche","Cocada","Jugo de parchita",
-    "Pan de jamón","Golfeado","Quesillo","Tres leches","Bienmesabe","Arroz con leche","Tostones","Bollito","Mandoca","Pastelito",
-    "Perro caliente","Hamburguesa","Pizza","Pasta","Arroz con pollo","Pescado frito","Ceviche","Ensalada rallada","Guasacaca","Salsa de ajo",
-    "Aguacate","Cambur","Plátano","Mango","Lechosa","Patilla","Piña","Naranja","Limón","Guayaba"
+  "Comida Internacional": [
+    "Hamburguesa","Pizza","Pasta","Perro caliente","Ceviche","Sushi","Taco","Burrito","Ensalada","Sopa",
+    "Panqueques","Waffles","Helado","Donas","Torta","Galleta","Chocolate","Palomitas","Papas fritas","Sándwich",
+    "Aguacate","Plátano","Mango","Patilla","Piña","Naranja","Limón","Guayaba","Fresa","Uva"
   ],
   "Objetos y Casa": [
-    "Chinchorro","Hamaca","Budare","Tostiarepa","Licuadora","Nevera","Ventilador","Aire acondicionado","Televisor","Control remoto",
-    "Sofá","Mesa","Silla","Cama","Almohada","Cobija","Espejo","Lámpara","Reloj de pared","Escoba",
-    "Coleto","Tobo","Cepillo de dientes","Toalla","Jabón","Peine","Tijera","Martillo","Destornillador","Candado",
-    "Llave","Mochila","Bolso","Paraguas","Lentes de sol","Gorra","Zapatos","Cholas","Cargador","Teléfono",
-    "Audífonos","Computadora","Teclado","Mouse","Cuaderno","Lápiz","Borrador","Botella de agua","Termo","Sartén"
+    "Hamaca","Licuadora","Nevera","Ventilador","Aire acondicionado","Televisor","Control remoto","Sofá","Mesa","Silla",
+    "Cama","Almohada","Cobija","Espejo","Lámpara","Reloj de pared","Escoba","Cepillo de dientes","Toalla","Jabón",
+    "Peine","Tijera","Martillo","Destornillador","Candado","Llave","Mochila","Bolso","Paraguas","Lentes de sol",
+    "Gorra","Zapatos","Cargador","Teléfono","Audífonos","Computadora","Teclado","Mouse","Cuaderno","Lápiz",
+    "Borrador","Botella de agua","Termo","Sartén","Maleta","Cámara","Brújula","Alcancía","Linterna","Guitarra"
   ],
   "Acciones": [
     "Bailar","Cantar","Cocinar","Nadar","Correr","Saltar","Dormir","Reír","Llorar","Aplaudir",
@@ -21,26 +20,36 @@ const DEFAULT_WORDS = {
     "Tomar fotos","Chatear","Llamar","Escuchar música","Ver televisión","Comer helado","Soplar velas","Abrir regalos","Abrazar","Saludar",
     "Bostezar","Estornudar","Silbar","Guiñar un ojo","Hacer ejercicio","Meditar","Pesarse","Afeitarse","Maquillarse","Peinarse"
   ],
-  "Cultura y Tradiciones": [
-    "Cuatro","Arpa","Maracas","Tambor","Gaita","Joropo","Salsa","Merengue","Carnaval","Semana Santa",
-    "Navidad","Año Nuevo","Piñata","Parranda","Aguinaldo","Nacimiento","Arbolito","Fuegos artificiales","Bolas criollas","Dominó",
-    "Truco","Papagayo","Trompo","Metras","Perinola","Gurrufío","Escondite","La ere","Saltar la cuerda","Carreras de sacos",
-    "Desfile","Comparsa","Disfraz","Máscara","Feria","Procesión","Serenata","Festival","Concierto","Teatro",
-    "Museo","Plaza Bolívar","Campanario","Faro","Puente","Teleférico","Estadio","Cancha","Mercado","Bodega"
-  ],
   "Animales": [
-    "Perro","Gato","Loro","Guacamaya","Tucán","Turpial","Colibrí","Águila","Búho","Paloma",
-    "Gallina","Gallo","Pato","Pavo","Vaca","Toro","Caballo","Burro","Cerdo","Chivo",
-    "Oveja","Conejo","Ratón","Ardilla","Mono","Pereza","Chigüire","Cachicamo","Cunaguaro","Oso frontino",
-    "Jaguar","León","Tigre","Elefante","Jirafa","Cebra","Hipopótamo","Caimán","Iguana","Tortuga",
-    "Rana","Sapo","Serpiente","Tiburón","Delfín","Ballena","Pulpo","Cangrejo","Mariposa","Abeja"
+    "Perro","Gato","Loro","Tucán","Colibrí","Águila","Búho","Paloma","Gallina","Gallo",
+    "Pato","Pavo","Vaca","Toro","Caballo","Burro","Cerdo","Chivo","Oveja","Conejo",
+    "Ratón","Ardilla","Mono","Pereza","Jaguar","León","Tigre","Elefante","Jirafa","Cebra",
+    "Hipopótamo","Caimán","Iguana","Tortuga","Rana","Sapo","Serpiente","Tiburón","Delfín","Ballena",
+    "Pulpo","Cangrejo","Mariposa","Abeja","Pingüino","Koala","Canguro","Flamingo","Zorro","Oso panda"
   ],
   "Lugares": [
     "Playa","Montaña","Río","Cascada","Lago","Isla","Selva","Sabana","Desierto","Cueva",
     "Parque","Plaza","Escuela","Universidad","Hospital","Farmacia","Supermercado","Panadería","Restaurante","Cafetería",
-    "Cine","Centro comercial","Aeropuerto","Terminal","Estación de servicio","Taller","Banco","Correo","Iglesia","Biblioteca",
-    "Gimnasio","Piscina","Hotel","Posada","Finca","Hacienda","Puerto","Muelle","Carretera","Autopista",
-    "Puente","Túnel","Mirador","Zoológico","Acuario","Circo","Feria","Estadio","Oficina","Taller mecánico"
+    "Cine","Centro comercial","Aeropuerto","Terminal","Estación de servicio","Taller","Banco","Iglesia","Biblioteca","Gimnasio",
+    "Piscina","Hotel","Finca","Puerto","Muelle","Carretera","Autopista","Puente","Túnel","Mirador",
+    "Zoológico","Acuario","Circo","Feria","Estadio","Oficina","Museo","Faro","Campanario","Teatro"
+  ],
+  "Venezuela — Comida": [
+    "Arepa","Empanada","Cachapa","Tequeño","Hallaca","Pabellón","Patacón","Tajada","Queso de mano","Caraotas",
+    "Sancocho","Mondongo","Asado negro","Pollo a la brasa","Chicha","Papelón con limón","Malta","Café con leche","Cocada","Jugo de parchita",
+    "Pan de jamón","Golfeado","Quesillo","Tres leches","Bienmesabe","Arroz con leche","Tostones","Bollito","Mandoca","Pastelito",
+    "Guasacaca","Salsa de ajo","Cambur","Lechosa","Níspero","Tamarindo","Pizca andina","Cachito","Catalina","Pelúa"
+  ],
+  "Venezuela — Cultura y Expresiones": [
+    "Cuatro","Arpa","Maracas","Tambor","Gaita","Joropo","Salsa","Merengue","Carnaval","Semana Santa",
+    "Piñata","Parranda","Aguinaldo","Nacimiento","Bolas criollas","Dominó","Truco","Papagayo","Trompo","Metras",
+    "Perinola","Gurrufío","Escondite","Chinchorro","Budare","Tostiarepa","Coleto","Tobo","Cholas","Comparsa",
+    "Disfraz","Máscara","Serenata","Bodega","Caramelos","Chamo","Pana","Guáramo","Sifrino","Chevere"
+  ],
+  "Venezuela — Fauna y Lugares": [
+    "Guacamaya","Turpial","Chigüire","Cachicamo","Cunaguaro","Oso frontino","Tonina","Araguaney","Salto Ángel","Roraima",
+    "Los Roques","Médanos de Coro","Teleférico","Plaza Bolívar","Orinoco","Ávila","Margarita","Catatumbo","Gran Sabana","Lago de Maracaibo",
+    "Puente sobre el Lago","Parque del Este","Morrocoy","Mochima","Colonia Tovar","Cuevas del Guácharo","La Orchila","El Hatillo","Yaracuy","Canaima"
   ],
   "Películas y Series": [
     "Titanic","Avatar","El Rey León","Toy Story","Shrek","Frozen","Coco","Encanto","Buscando a Nemo","Los Increíbles",
@@ -49,17 +58,38 @@ const DEFAULT_WORDS = {
     "El Chavo del 8","Los Simpson","Dragon Ball","Naruto","Pokémon","Digimon","Bob Esponja","Tom y Jerry","Scooby-Doo","Looney Tunes",
     "Stranger Things","La Casa de Papel","El Juego del Calamar","Friends","Breaking Bad","Game of Thrones","The Walking Dead","Merlina","One Piece","Cobra Kai"
   ],
+  "Niños y Familia": [
+    "Sol","Luna","Estrella","Nube","Arcoíris","Flor","Árbol","Casa","Castillo","Barco",
+    "Avión","Carro","Tren","Bicicleta","Globo","Cometa","Pastel","Regalo","Payaso","Princesa",
+    "Pirata","Unicornio","Dinosaurio","Robot","Cohete","Estrella de mar","Nieve","Muñeco de nieve","Fantasmita","Corazón"
+  ],
   "Difícil": [
     "Electricidad","Gravedad","Ecosistema","Fotosíntesis","Democracia","Inflación","Algoritmo","Inteligencia artificial","Realidad virtual","Satélite",
-    "Telescopio","Microscopio","Brújula","Termómetro","Estetoscopio","Paracaídas","Submarino","Helicóptero","Cohete","Astronauta",
-    "Arqueólogo","Arquitecto","Cirujano","Abogado","Periodista","Fotógrafo","Director de cine","Ilusionista","Malabarista","Equilibrista",
-    "Nostalgia","Paciencia","Sarcasmo","Suspenso","Pesadilla","Espejismo","Laberinto","Camuflaje","Metamorfosis","Eclipse",
-    "Terremoto","Huracán","Arcoíris","Aurora boreal","Constelación","Agujero negro","Máquina del tiempo","Telepatía","Invisibilidad","Gravedad cero"
+    "Telescopio","Microscopio","Termómetro","Estetoscopio","Paracaídas","Submarino","Helicóptero","Astronauta","Arqueólogo","Arquitecto",
+    "Cirujano","Abogado","Periodista","Fotógrafo","Director de cine","Ilusionista","Malabarista","Equilibrista","Nostalgia","Paciencia",
+    "Sarcasmo","Suspenso","Pesadilla","Espejismo","Laberinto","Camuflaje","Metamorfosis","Eclipse","Terremoto","Huracán",
+    "Aurora boreal","Constelación","Agujero negro","Máquina del tiempo","Telepatía","Invisibilidad","Gravedad cero","Paradoja","Caleidoscopio","Fata morgana"
   ]
 };
 
+const WORD_PACK_GROUPS = {
+  universal: ["Comida Internacional", "Objetos y Casa", "Acciones", "Animales", "Lugares"],
+  venezuela: ["Venezuela — Comida", "Venezuela — Cultura y Expresiones", "Venezuela — Fauna y Lugares"],
+  pop: ["Películas y Series"],
+  kids: ["Niños y Familia"],
+  hard: ["Difícil"]
+};
+
+const PACK_GROUP_LABELS = {
+  universal: "Universal",
+  venezuela: "Venezuela",
+  pop: "Cine y Series",
+  kids: "Niños",
+  hard: "Difícil"
+};
+
 const TEAM_COLORS = ["#0EA5E9", "#F43F5E", "#10B981", "#F59E0B"];
-const DRAW_COLORS = ["#0F172A", "#E11D48", "#0284C7", "#059669", "#D97706", "#7C3AED"];
+const DRAW_COLORS = ["#0F172A", "#E11D48", "#EA580C", "#D97706", "#059669", "#0284C7", "#7C3AED", "#78350F"];
 const IMPOSTOR_COLORS = [
   "#0EA5E9", "#F43F5E", "#10B981", "#F59E0B",
   "#8B5CF6", "#EC4899", "#14B8A6", "#EA580C"
@@ -98,11 +128,55 @@ function safeWriteJson(store, key, value) {
   } catch (e) {}
 }
 
-let wordBank = safeReadJson(localStorage, "pp_words", null);
-if (!wordBank || typeof wordBank !== "object" || Object.keys(wordBank).length === 0) {
-  wordBank = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+/* ===================== WORD BANK MIGRATION & PACKS ===================== */
+function loadWordBank() {
+  const saved = safeReadJson(localStorage, "pp_words", null);
+  const fresh = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+    return fresh;
+  }
+  // Merge legacy or user-added custom words/categories cleanly without losing anything
+  const legacyNames = new Set(["Comida y Bebida", "Cultura y Tradiciones"]);
+  Object.keys(saved).forEach((cat) => {
+    const arr = saved[cat];
+    if (!Array.isArray(arr)) return;
+    if (legacyNames.has(cat)) {
+      // Only migrate words that aren't already in any new default category
+      const allDefaultLower = new Set();
+      Object.values(fresh).forEach((list) => list.forEach((w) => allDefaultLower.add(w.toLowerCase())));
+      arr.forEach((raw) => {
+        const w = String(raw || "").trim();
+        if (w && !allDefaultLower.has(w.toLowerCase())) {
+          if (!fresh["Mis Palabras"]) fresh["Mis Palabras"] = [];
+          fresh["Mis Palabras"].push(w);
+        }
+      });
+      return;
+    }
+    if (!fresh[cat]) {
+      fresh[cat] = [];
+    }
+    const existingLower = new Set(fresh[cat].map((w) => w.toLowerCase()));
+    arr.forEach((raw) => {
+      const w = String(raw || "").trim();
+      if (w && w.length <= 40 && !existingLower.has(w.toLowerCase())) {
+        fresh[cat].push(w);
+        existingLower.add(w.toLowerCase());
+      }
+    });
+  });
+  return fresh;
 }
+
+let wordBank = loadWordBank();
 let usedWords = new Set(safeReadJson(localStorage, "pp_used", []));
+let enabledCategories = new Set(
+  safeReadJson(localStorage, "drawdle_enabled_cats", Object.keys(wordBank))
+    .filter((c) => Array.isArray(wordBank[c]))
+);
+if (enabledCategories.size === 0) {
+  Object.keys(wordBank).forEach((c) => enabledCategories.add(c));
+}
 
 function saveWords() {
   safeWriteJson(localStorage, "pp_words", wordBank);
@@ -111,6 +185,14 @@ function saveWords() {
 
 function saveUsed() {
   safeWriteJson(localStorage, "pp_used", [...usedWords]);
+}
+
+function saveEnabledCategories() {
+  safeWriteJson(localStorage, "drawdle_enabled_cats", [...enabledCategories]);
+}
+
+function isCustomCategory(cat) {
+  return !Object.prototype.hasOwnProperty.call(DEFAULT_WORDS, cat);
 }
 
 function countTotalWords() {
@@ -130,7 +212,9 @@ function updateWordCount() {
 }
 
 function pickWord(preferredCategory = null) {
-  const cats = Object.keys(wordBank);
+  const allCats = Object.keys(wordBank);
+  const activeCats = allCats.filter((c) => enabledCategories.has(c) && (wordBank[c] || []).length > 0);
+  const sourceCats = activeCats.length > 0 ? activeCats : allCats;
   let pool = [];
 
   if (preferredCategory && Array.isArray(wordBank[preferredCategory]) && wordBank[preferredCategory].length > 0) {
@@ -143,15 +227,15 @@ function pickWord(preferredCategory = null) {
       wordBank[preferredCategory].forEach((w) => pool.push({ cat: preferredCategory, word: w }));
     }
   } else {
-    cats.forEach((c) => {
+    sourceCats.forEach((c) => {
       (wordBank[c] || []).forEach((w) => {
         if (!usedWords.has(w)) pool.push({ cat: c, word: w });
       });
     });
     if (pool.length === 0) {
-      usedWords.clear();
+      sourceCats.forEach((c) => (wordBank[c] || []).forEach((w) => usedWords.delete(w)));
       saveUsed();
-      cats.forEach((c) => {
+      sourceCats.forEach((c) => {
         (wordBank[c] || []).forEach((w) => pool.push({ cat: c, word: w }));
       });
     }
@@ -167,10 +251,56 @@ function pickWord(preferredCategory = null) {
   return item;
 }
 
-/* ===================== AUDIO & HAPTICS ===================== */
+/* ===================== SETTINGS, AUDIO & HAPTICS ===================== */
+const appSettings = Object.assign(
+  { sound: true, vibration: true },
+  safeReadJson(localStorage, "drawdle_settings", {})
+);
+
+function saveSettings() {
+  safeWriteJson(localStorage, "drawdle_settings", appSettings);
+  syncSettingsUI();
+}
+
+function toggleSound() {
+  appSettings.sound = !appSettings.sound;
+  saveSettings();
+  if (appSettings.sound) {
+    ensureAudio();
+    playTapCue();
+  }
+  toast(appSettings.sound ? "Sonido activado" : "Sonido silenciado");
+}
+
+function toggleVibration() {
+  appSettings.vibration = !appSettings.vibration;
+  saveSettings();
+  if (appSettings.vibration) vibrate(25);
+  toast(appSettings.vibration ? "Vibración activada" : "Vibración desactivada");
+}
+
+function syncSettingsUI() {
+  const sBtn = document.getElementById("btnToggleSound");
+  if (sBtn) {
+    sBtn.classList.toggle("is-muted", !appSettings.sound);
+    sBtn.setAttribute("aria-label", appSettings.sound ? "Silenciar sonido" : "Activar sonido");
+    sBtn.title = appSettings.sound ? "Sonido ON" : "Sonido OFF";
+    sBtn.innerHTML = appSettings.sound
+      ? `<svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`
+      : `<svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+  }
+  const vBtn = document.getElementById("btnToggleVib");
+  if (vBtn) {
+    vBtn.classList.toggle("is-muted", !appSettings.vibration);
+    vBtn.setAttribute("aria-label", appSettings.vibration ? "Desactivar vibración" : "Activar vibración");
+    vBtn.title = appSettings.vibration ? "Vibración ON" : "Vibración OFF";
+  }
+}
+
 let audioCtx = null;
 
 function ensureAudio() {
+  if (!appSettings.sound) return null;
   try {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -183,46 +313,63 @@ function ensureAudio() {
   return audioCtx;
 }
 
-function beep(freq = 520, dur = 0.09, type = "sine", vol = 0.1) {
+function beep(freq = 520, dur = 0.09, type = "triangle", vol = 0.085) {
+  if (!appSettings.sound) return;
   try {
     const ctx = ensureAudio();
     if (!ctx) return;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.frequency.setValueAtTime(freq, ctx.currentTime);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(vol, ctx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + dur);
     o.connect(g);
     g.connect(ctx.destination);
     o.start();
-    o.stop(ctx.currentTime + dur);
+    o.stop(ctx.currentTime + dur + 0.02);
   } catch (e) {}
 }
 
+function playTapCue() {
+  beep(660, 0.045, "sine", 0.055);
+}
+
+function playDiceCue() {
+  [360, 440, 520, 620].forEach((f, idx) => {
+    setTimeout(() => beep(f, 0.045, "triangle", 0.06), idx * 55);
+  });
+}
+
+function playTickCue() {
+  beep(880, 0.04, "sine", 0.055);
+}
+
 function playTurnCue() {
-  beep(587, 0.08, "triangle", 0.09);
-  setTimeout(() => beep(880, 0.11, "triangle", 0.09), 85);
+  beep(587, 0.08, "triangle", 0.085);
+  setTimeout(() => beep(880, 0.13, "triangle", 0.085), 80);
 }
 
 function playRelayCue() {
-  beep(740, 0.07, "sine", 0.11);
-  setTimeout(() => beep(987, 0.12, "sine", 0.11), 75);
+  beep(740, 0.07, "sine", 0.095);
+  setTimeout(() => beep(987, 0.12, "triangle", 0.095), 75);
 }
 
 function playSabotageCue() {
-  beep(320, 0.16, "sawtooth", 0.09);
-  setTimeout(() => beep(220, 0.2, "sawtooth", 0.09), 110);
+  beep(330, 0.12, "triangle", 0.1);
+  setTimeout(() => beep(247, 0.16, "triangle", 0.1), 95);
+  setTimeout(() => beep(196, 0.22, "sine", 0.1), 195);
 }
 
 function playWinFanfare() {
-  const notes = [523, 659, 784, 1046];
-  notes.forEach((n, idx) => {
-    setTimeout(() => beep(n, idx === 3 ? 0.28 : 0.1, "triangle", 0.1), idx * 95);
+  [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
+    setTimeout(() => beep(n, idx === 3 ? 0.32 : 0.11, "triangle", 0.095), idx * 95);
   });
 }
 
 function vibrate(ms = 25) {
+  if (!appSettings.vibration) return;
   try {
     if (navigator.vibrate) navigator.vibrate(ms);
   } catch (e) {}
@@ -258,18 +405,54 @@ function escapeHtml(s) {
   }[m]));
 }
 
-/* ===================== WORDS MODAL ===================== */
-function openWordsModal() {
+function uint8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+/* ===================== WORDS MODAL & MANAGEMENT ===================== */
+function openWordsModal(keepSelected = false) {
   updateWordCount();
   const sel = document.getElementById("newWordCat");
-  sel.innerHTML = Object.keys(wordBank)
-    .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${wordBank[c].length})</option>`)
+  const prevCat = keepSelected && sel ? sel.value : "";
+  const cats = Object.keys(wordBank);
+  sel.innerHTML = cats
+    .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${wordBank[c].length})${isCustomCategory(c) ? " ★" : ""}</option>`)
     .join("");
+  if (prevCat && wordBank[prevCat]) sel.value = prevCat;
+  renderWordsPreviewList();
   document.getElementById("wordsModal").classList.add("open");
 }
 
 function closeWordsModal() {
   document.getElementById("wordsModal").classList.remove("open");
+}
+
+function renderWordsPreviewList() {
+  const sel = document.getElementById("newWordCat");
+  const filterInp = document.getElementById("wordsSearchInput");
+  const listEl = document.getElementById("wordsPreviewList");
+  const delCatBtn = document.getElementById("btnDeleteCustomCat");
+  if (!sel || !listEl) return;
+
+  const cat = sel.value;
+  const q = (filterInp ? filterInp.value : "").trim().toLowerCase();
+  const words = (wordBank[cat] || []).filter((w) => !q || w.toLowerCase().includes(q));
+
+  if (delCatBtn) {
+    delCatBtn.style.display = isCustomCategory(cat) ? "inline-flex" : "none";
+  }
+
+  if (words.length === 0) {
+    listEl.innerHTML = `<div class="subtitle center" style="padding:10px">No hay palabras que coincidan.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = words.slice(0, 60).map((w) =>
+    `<span class="word-chip-item">${escapeHtml(w)}<button type="button" aria-label="Eliminar ${escapeHtml(w)}" data-cat="${escapeHtml(cat)}" data-word="${escapeHtml(w)}" onclick="deleteWordFromCategory(this.dataset.cat, this.dataset.word)">✕</button></span>`
+  ).join("") + (words.length > 60 ? `<span class="badge neutral">+${words.length - 60} más</span>` : "");
 }
 
 function addCustomWord() {
@@ -280,20 +463,83 @@ function addCustomWord() {
     toast("Escribe una palabra primero", "warn");
     return;
   }
+  if (val.length > 40) {
+    toast("Máximo 40 caracteres por palabra", "warn");
+    return;
+  }
   if (!wordBank[cat]) wordBank[cat] = [];
   if (wordBank[cat].some((w) => w.toLowerCase() === val.toLowerCase())) {
     toast("Esa palabra ya existe en la categoría", "warn");
     return;
   }
   wordBank[cat].push(val);
+  enabledCategories.add(cat);
+  saveEnabledCategories();
   saveWords();
   inp.value = "";
-  openWordsModal();
+  openWordsModal(true);
+  if (typeof renderPackToggles === "function") renderPackToggles();
   toast("Palabra agregada", "ok");
 }
 
-function exportWordsJson() {
-  const blob = new Blob([JSON.stringify(wordBank, null, 2)], { type: "application/json" });
+function deleteWordFromCategory(cat, word) {
+  if (!wordBank[cat]) return;
+  wordBank[cat] = wordBank[cat].filter((w) => w !== word);
+  saveWords();
+  renderWordsPreviewList();
+  if (typeof renderPackToggles === "function") renderPackToggles();
+}
+
+function deleteSelectedCustomCategory() {
+  const cat = document.getElementById("newWordCat").value;
+  if (!isCustomCategory(cat)) return;
+  delete wordBank[cat];
+  enabledCategories.delete(cat);
+  if (enabledCategories.size === 0) Object.keys(wordBank).forEach((c) => enabledCategories.add(c));
+  saveEnabledCategories();
+  saveWords();
+  openWordsModal(false);
+  if (typeof renderPackToggles === "function") renderPackToggles();
+  toast(`Categoría "${cat}" eliminada`);
+}
+
+function restoreDefaultWordsPrompt() {
+  if (typeof openConfirmModal === "function") {
+    openConfirmModal(
+      "Restaurar banco original",
+      "Esto restablecerá todas las categorías integradas (las categorías propias/IA se borrarán). ¿Continuar?",
+      "Restaurar",
+      () => {
+        wordBank = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+        usedWords.clear();
+        enabledCategories = new Set(Object.keys(wordBank));
+        saveWords();
+        saveUsed();
+        saveEnabledCategories();
+        openWordsModal(false);
+        if (typeof renderPackToggles === "function") renderPackToggles();
+        toast("Banco original restaurado", "ok");
+      }
+    );
+  }
+}
+
+async function exportWordsJson() {
+  const jsonText = JSON.stringify(wordBank, null, 2);
+  const pl = typeof getPlugin === "function" ? getPlugin() : null;
+  if (pl && typeof pl.shareFile === "function") {
+    try {
+      await pl.shareFile({
+        base64: uint8ToBase64(jsonText),
+        filename: "drawdle-palabras.json",
+        mimeType: "application/json",
+        title: "Compartir banco de palabras Drawdle"
+      });
+      toast("Hoja para compartir abierta", "ok");
+      return;
+    } catch (_) {}
+  }
+  const blob = new Blob([jsonText], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "drawdle-palabras.json";
@@ -304,27 +550,45 @@ function exportWordsJson() {
 function importWordsJson(ev) {
   const f = ev.target.files && ev.target.files[0];
   if (!f) return;
+  if (f.size > 512 * 1024) {
+    toast("Archivo demasiado grande (máx. 512 KB)", "err");
+    ev.target.value = "";
+    return;
+  }
   const r = new FileReader();
   r.onload = () => {
     try {
       const data = JSON.parse(r.result);
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Formato inválido");
+      }
       let added = 0;
-      Object.keys(data).forEach((k) => {
-        if (!Array.isArray(data[k])) return;
-        if (!wordBank[k]) wordBank[k] = [];
-        data[k].forEach((raw) => {
+      let catsAdded = 0;
+      Object.keys(data).forEach((rawCat) => {
+        const k = String(rawCat || "").trim().slice(0, 40);
+        if (!k || !Array.isArray(data[rawCat])) return;
+        if (!wordBank[k]) {
+          wordBank[k] = [];
+          catsAdded++;
+        }
+        const seen = new Set(wordBank[k].map((w) => w.toLowerCase()));
+        data[rawCat].forEach((raw) => {
           const w = String(raw || "").trim();
-          if (w && !wordBank[k].includes(w)) {
+          if (w && w.length <= 40 && !seen.has(w.toLowerCase())) {
             wordBank[k].push(w);
+            seen.add(w.toLowerCase());
             added++;
           }
         });
+        enabledCategories.add(k);
       });
+      saveEnabledCategories();
       saveWords();
-      openWordsModal();
-      toast(`Paquete importado (+${added})`, "ok");
+      openWordsModal(false);
+      if (typeof renderPackToggles === "function") renderPackToggles();
+      toast(`Importado: +${added} palabras${catsAdded ? `, +${catsAdded} categorías` : ""}`, "ok");
     } catch (e) {
-      toast("JSON inválido", "err");
+      toast("JSON inválido o formato incompatible", "err");
     } finally {
       ev.target.value = "";
     }
