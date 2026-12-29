@@ -1,0 +1,28 @@
+# Política de Privacidad — Drawdle
+
+**Última actualización:** 29 de diciembre de 2026  
+**Responsable:** tskt (`Drawdle`)
+
+## Español
+
+1. **Funcionamiento 100% local y sin cuentas:** Drawdle es un juego de fiesta diseñado para funcionar en red Wi-Fi local (LAN) o en un solo teléfono sin crear cuentas, sin anuncios, sin analítica y sin servidores propios.
+2. **Datos que permanecen únicamente en tu dispositivo:**
+   - Tu nombre de jugador y lista de jugadores locales.
+   - Tus palabras personalizadas, categorías creadas, preferencias de sonido/vibración y packs activos.
+   - Los dibujos del *Museo de la Partida* (solo se comparten cuando tú pulsas *Guardar/Compartir*).
+   - En la red local LAN, los datos de partida viajan directamente entre los teléfonos conectados en el mismo Wi-Fi y se descartan al cerrar la sala.
+3. **Permisos de Android utilizados:**
+   - `INTERNET`, `ACCESS_WIFI_STATE`, `ACCESS_NETWORK_STATE`: necesarios para encender el servidor HTTP/WebSocket local en tu teléfono y mostrar la IP/QR a los invitados.
+   - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`: mantienen el servidor LAN encendido con una notificación visible mientras dura la partida.
+   - `REQUEST_INSTALL_PACKAGES` *(solo en la edición sideload de GitHub; NO incluido en la edición de Google Play)*: únicamente para instalar actualizaciones descargadas cuando tú lo solicitas.
+4. **Funciones opcionales con conexión a internet (solo bajo tu acción explícita):**
+   - **Generador de categorías con IA (BYOK):** Si decides configurar tu propia API Key (Google Gemini, OpenAI, Groq u otro endpoint HTTPS compatible), la clave se guarda localmente en tu dispositivo y solo se envía el tema, dificultad y cantidad de palabras directamente al proveedor elegido por ti. Drawdle no recibe ni almacena tus claves.
+   - **Buscador de actualizaciones *(solo edición sideload)*:** Solo consulta `api.github.com` cuando pulsas *Buscar actualización*.
+5. **Privacidad infantil:** Drawdle no recopila información personal de menores ni de adultos.
+6. **Contacto:** Para consultas sobre privacidad, abre un issue en el repositorio oficial `kerotoor-max/pictopaint-lan`.
+
+---
+
+## English
+
+Drawdle runs 100% locally over Wi-Fi LAN or single-device pass-and-play with **zero accounts, zero ads, zero analytics, and zero developer-operated backend servers**. Player names, local rosters, custom words, sound/vibration preferences, and optional BYOK AI API keys are stored strictly on your device. Optional HTTPS calls occur only when explicitly triggered by the user: (a) BYOK AI word generation sent directly to the user's selected provider (Gemini/OpenAI/Groq/custom HTTPS endpoint), and (b) update checks on the GitHub sideload flavor only (`REQUEST_INSTALL_PACKAGES` is completely excluded from the Google Play flavor).

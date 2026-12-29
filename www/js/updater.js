@@ -1,5 +1,5 @@
 /* ===================== IN-APP APK UPDATER UI (100% OFFLINE-SAFE) ===================== */
-const FALLBACK_APP_VERSION = "1.1.0";
+const FALLBACK_APP_VERSION = "1.2.0";
 let latestUpdateInfo = null;
 let updateDownloading = false;
 let updateListenerRegistered = false;
@@ -26,15 +26,19 @@ async function initUpdaterUI() {
     return;
   }
 
-  if (btn) btn.style.display = "inline-flex";
-
   try {
     const info = await plugin.getAppVersion();
     const vName = (info && info.versionName) || FALLBACK_APP_VERSION;
     if (badge) badge.textContent = `v${vName}`;
+    if (info && info.selfUpdateEnabled === false) {
+      if (btn) btn.style.display = "none";
+      return;
+    }
   } catch (_) {
     if (badge) badge.textContent = `v${FALLBACK_APP_VERSION}`;
   }
+
+  if (btn) btn.style.display = "inline-flex";
 
   if (!updateListenerRegistered && typeof plugin.addListener === "function") {
     updateListenerRegistered = true;

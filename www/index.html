@@ -11,9 +11,32 @@
 </head>
 <body>
 
+<!-- Animated Logo Intro Splash -->
+<div id="splashOverlay" class="splash-overlay" role="dialog" aria-label="Iniciando Drawdle" onclick="dismissIntroSplash()">
+  <div class="splash-content">
+    <svg class="splash-logo-svg" viewBox="0 0 120 120" fill="none" aria-label="Logo Drawdle">
+      <rect class="sp-bg" width="120" height="120" rx="28" fill="#F8FAFC"/>
+      <path class="sp-sheen" d="M120 0V120H0L120 0Z" fill="#E0F2FE" fill-opacity="0.72"/>
+      <path class="sp-arc-cyan" d="M44 26H62C80 26 93 38 95 54L79 66C78 52 71 44 60 44H44V26Z" fill="#38BDF8"/>
+      <path class="sp-arc-green" d="M95 54C97 76 83 94 61 94H44V76H60C72 76 80 68 79 56L95 54Z" fill="#10B981"/>
+      <circle class="sp-dot" cx="60" cy="60" r="10.5" fill="#F43F5E"/>
+      <g class="sp-pencil">
+        <path d="M29 33L37 29V37H29V33Z" fill="#0F172A"/>
+        <path d="M27 39H39L41 47H25L27 39Z" fill="#0F172A"/>
+        <rect x="24" y="49" width="18" height="39" rx="3" fill="#0F172A"/>
+        <rect x="26" y="90" width="14" height="6" rx="2.5" fill="#0F172A"/>
+      </g>
+      <path class="sp-spark-1" d="M95 16L97.4 22.6L104 25L97.4 27.4L95 34L92.6 27.4L86 25L92.6 22.6L95 16Z" fill="#F59E0B"/>
+      <path class="sp-spark-2" d="M104 34L105.2 37.3L108.5 38.5L105.2 39.7L104 43L102.8 39.7L99.5 38.5L102.8 37.3L104 34Z" fill="#F59E0B"/>
+    </svg>
+    <div class="splash-wordmark">Drawdle<span class="brand-dot">.</span></div>
+    <div class="splash-sub">powered by tskt</div>
+  </div>
+</div>
+
 <canvas id="confettiCanvas"></canvas>
 
-<!-- Persistent LAN status pill (visible only in LAN mode) -->
+<!-- Persistent LAN status pill (visible only in LAN mode outside lobby) -->
 <div id="globalConnPill" class="global-conn-pill" style="display:none" aria-live="polite">
   <span class="conn-dot"></span>
   <span class="conn-label">Conectado</span>
@@ -21,8 +44,23 @@
 
 <!-- ===================== HOME ===================== -->
 <section id="scrHome" class="screen active">
+  <div class="home-utility-bar">
+    <span class="utility-tag">100% OFFLINE</span>
+    <div class="row" style="gap:6px;flex-wrap:nowrap">
+      <button type="button" id="btnToggleSound" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="toggleSound()" aria-label="Silenciar sonido" title="Sonido ON">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <button type="button" id="btnToggleVib" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="toggleVibration()" aria-label="Desactivar vibración" title="Vibración ON">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 8v8"/><path d="M21 8v8"/></svg>
+      </button>
+      <button type="button" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="openRulesModal()" aria-label="Reglas del juego" title="Cómo jugar">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </button>
+    </div>
+  </div>
+
   <div class="hero-brand">
-    <svg class="logo-svg" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Drawdle">
+    <svg class="logo-svg" viewBox="0 0 120 120" fill="none" aria-label="Logo Drawdle">
       <rect width="120" height="120" rx="26" fill="#F8FAFC"/>
       <path d="M120 0V120H0L120 0Z" fill="#E0F2FE" fill-opacity="0.6"/>
       <path d="M44 26H62C80 26 93 38 95 54L79 66C78 52 71 44 60 44H44V26Z" fill="#38BDF8"/>
@@ -32,7 +70,7 @@
       <path d="M27 39H39L41 47H25L27 39Z" fill="#0F172A"/>
       <rect x="24" y="49" width="18" height="39" rx="3" fill="#0F172A"/>
       <rect x="26" y="90" width="14" height="6" rx="2.5" fill="#0F172A"/>
-      <path d="M95 16L97.4 22.6L104 25L97.4 27.4L95 34L92.6 27.4L86 25L92.6 22.6L95 16Z" fill="#F59E0B"/>
+      <path class="logo-spark" d="M95 16L97.4 22.6L104 25L97.4 27.4L95 34L92.6 27.4L86 25L92.6 22.6L95 16Z" fill="#F59E0B"/>
       <path d="M104 34L105.2 37.3L108.5 38.5L105.2 39.7L104 43L102.8 39.7L99.5 38.5L102.8 37.3L104 34Z" fill="#F59E0B"/>
     </svg>
     <h1 class="brand-title">Drawdle<span class="brand-dot">.</span></h1>
@@ -40,7 +78,7 @@
   </div>
 
   <div class="home-actions">
-    <button type="button" class="action-tile primary" onclick="openLanMenu()">
+    <button type="button" class="action-tile primary tile-rise" style="animation-delay:0.05s" onclick="openLanMenu()">
       <div class="action-icon coral">
         <svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
       </div>
@@ -50,30 +88,30 @@
       </div>
     </button>
 
-    <button type="button" class="action-tile" onclick="openSetup('local')">
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.11s" onclick="openSetup('local')">
       <div class="action-icon cyan">
         <svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
       </div>
       <div>
         <div class="action-title">Un Solo Teléfono</div>
-        <div class="action-sub">Modo pasa y juega en la misma mesa</div>
+        <div class="action-sub">Modo pasa y juega en los 5 modos</div>
       </div>
     </button>
 
-    <button type="button" class="action-tile" onclick="openWordsModal()">
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.17s" onclick="openWordsModal()">
       <div class="action-icon slate">
         <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       </div>
       <div>
         <div class="action-title">Banco de Palabras (<span id="wordCountBadge">0</span>)</div>
-        <div class="action-sub">Agrega palabras o importa paquetes JSON</div>
+        <div class="action-sub">Paquetes, búsqueda, JSON e IA opcional</div>
       </div>
     </button>
   </div>
 
   <div class="home-footer-stack">
     <div class="version-bar">
-      <span id="appVersionBadge" class="badge neutral">v1.1.0</span>
+      <span id="appVersionBadge" class="badge neutral">v1.2.0</span>
       <button type="button" id="btnCheckUpdate" class="btn btn-sm btn-ghost" style="display:none" onclick="openUpdateModal()">Buscar actualización</button>
     </div>
     <div class="powered-footer">powered by tskt</div>
@@ -105,7 +143,7 @@
     <span class="micro-label">Invitado</span>
     <h3>Unirse a una sala</h3>
     <p class="subtitle">Si abriste Drawdle desde el QR del anfitrión, la IP se completa sola:</p>
-    <input type="text" id="joinHostIp" placeholder="IP del anfitrión (ej. 192.168.1.15)">
+    <input type="text" id="joinHostIp" inputmode="decimal" placeholder="IP del anfitrión (ej. 192.168.1.15)">
     <div class="row">
       <button type="button" class="btn btn-primary" style="flex:1" onclick="joinLanRoom(false)">Entrar a Jugar</button>
       <button type="button" class="btn" style="flex:1" onclick="joinLanRoom(true)">Modo TV</button>
@@ -123,11 +161,30 @@
     <span id="lobbyConnBadge" class="badge ok">Conectado</span>
   </div>
 
+  <div id="noWifiWarning" class="warn-callout" style="display:none">
+    <div>
+      <strong>Sin red Wi-Fi / Hotspot detectada</strong>
+      <p class="subtitle">Activa el Wi-Fi o comparte datos (Hotspot) en este teléfono y actualiza la IP para generar el QR.</p>
+    </div>
+    <button type="button" class="btn btn-sm btn-warning" onclick="refreshHostNetwork()">Actualizar QR</button>
+  </div>
+
+  <div id="guestConnHelp" class="warn-callout" style="display:none">
+    <div>
+      <strong>Tardando en conectar a <span id="guestHelpIp">---</span></strong>
+      <p class="subtitle">Verifica que estés en el mismo Wi-Fi o Hotspot del anfitrión y desactiva datos móviles si bloquean la red local.</p>
+    </div>
+    <button type="button" class="btn btn-sm btn-ink" onclick="editHostIpFromLobby()">Corregir IP</button>
+  </div>
+
   <div id="lobbyQrCard" class="card col center" style="display:none">
-    <span class="micro-label">Conexión rápida</span>
+    <div class="row between" style="width:100%">
+      <span class="micro-label">Conexión rápida</span>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="refreshHostNetwork()">Actualizar QR</button>
+    </div>
     <p class="subtitle">Escanea este QR con la cámara de los demás teléfonos:</p>
     <canvas id="qrCanvas" width="220" height="220"></canvas>
-    <div class="badge ok" id="lanUrlText" style="margin:0 auto">http://...</div>
+    <div class="badge ok" id="lanUrlText" style="margin:0 auto">Esperando IP...</div>
   </div>
 
   <div class="card col">
@@ -198,10 +255,10 @@
 
   <div id="classicSetupBox" class="col">
     <div class="card col">
-      <div class="row between">
-        <label for="cfgTeams" style="font-weight:700;font-size:0.9rem">Equipos</label>
-        <select id="cfgTeams" style="width:170px" onchange="renderTeamInputs()">
-          <option value="2">2 Equipos (o 1v1)</option>
+      <div class="row between setup-row">
+        <label for="cfgTeams" style="font-weight:700;font-size:0.88rem">Equipos</label>
+        <select id="cfgTeams" class="setup-select" onchange="onLocalTeamCountChange()">
+          <option value="2">2 Equipos (1v1)</option>
           <option value="3">3 Equipos</option>
           <option value="4">4 Equipos</option>
         </select>
@@ -210,34 +267,34 @@
     </div>
 
     <div class="card col">
-      <div class="row between">
-        <label for="cfgTiles" style="font-weight:700;font-size:0.88rem">Casillas del tablero</label>
-        <select id="cfgTiles" style="width:155px">
+      <div class="row between setup-row">
+        <label for="cfgTiles" style="font-weight:700;font-size:0.86rem">Casillas</label>
+        <select id="cfgTiles" class="setup-select">
           <option value="15">15 (Rápida)</option>
           <option value="25" selected>25 (Estándar)</option>
           <option value="35">35 (Larga)</option>
         </select>
       </div>
-      <div class="row between">
-        <label for="cfgDice" style="font-weight:700;font-size:0.88rem">Dado</label>
-        <select id="cfgDice" style="width:155px">
+      <div class="row between setup-row">
+        <label for="cfgDice" style="font-weight:700;font-size:0.86rem">Dado</label>
+        <select id="cfgDice" class="setup-select">
           <option value="virtual4">Virtual (1–4)</option>
           <option value="virtual6" selected>Virtual (1–6)</option>
           <option value="physical">Físico (mesa)</option>
         </select>
       </div>
-      <div class="row between">
-        <label for="cfgMedium" style="font-weight:700;font-size:0.88rem">Medio de dibujo</label>
-        <select id="cfgMedium" style="width:155px">
+      <div class="row between setup-row">
+        <label for="cfgMedium" style="font-weight:700;font-size:0.86rem">Medio de dibujo</label>
+        <select id="cfgMedium" class="setup-select">
           <option value="canvas" selected>Lienzo Virtual</option>
           <option value="paper">Papel y lápiz</option>
           <option value="board">Pizarra</option>
           <option value="mixed">Mixto</option>
         </select>
       </div>
-      <div class="row between">
-        <label for="cfgTime" style="font-weight:700;font-size:0.88rem">Tiempo por turno</label>
-        <select id="cfgTime" style="width:155px">
+      <div class="row between setup-row">
+        <label for="cfgTime" style="font-weight:700;font-size:0.86rem">Tiempo turno</label>
+        <select id="cfgTime" class="setup-select">
           <option value="45">45 seg</option>
           <option value="60" selected>60 seg</option>
           <option value="90">90 seg</option>
@@ -246,10 +303,43 @@
     </div>
   </div>
 
-  <div id="impostorSetupBox" class="card col" style="display:none">
-    <h3>Jugadores para El Impostor</h3>
-    <p class="subtitle">En LAN usa los jugadores de la sala. En local, escribe de 3 a 8 nombres separados por coma:</p>
-    <input type="text" id="impostorLocalNames" value="Ana, Luis, Carlos, Sofía" placeholder="Ana, Luis, Carlos, Sofía">
+  <!-- Unified Interactive Local Player Builder (All 5 Modes, Zero Commas) -->
+  <div id="localPlayerBuilderBox" class="card col" style="display:none">
+    <div class="row between">
+      <div class="row" style="gap:8px">
+        <h3>Jugadores</h3>
+        <span id="localPlayerCountBadge" class="badge neutral">4 jugadores</span>
+      </div>
+      <button type="button" id="btnShuffleLocal" class="btn btn-sm btn-ghost" onclick="shuffleLocalPlayers()">Mezclar</button>
+    </div>
+    <p id="localPlayerHint" class="subtitle">Agrega jugadores y elige su equipo para rotar dibujantes automáticamente.</p>
+    <div class="local-add-row">
+      <input type="text" id="newLocalPlayerName" maxlength="20" placeholder="Nombre del jugador..." onkeydown="if(event.key==='Enter'){event.preventDefault();addLocalPlayer();}">
+      <button type="button" class="btn btn-ink" onclick="addLocalPlayer()">+ Agregar</button>
+    </div>
+    <div id="localPlayerList" class="col"></div>
+  </div>
+
+  <div id="lanImpostorNote" class="info-callout" style="display:none">
+    <strong>El Impostor en Sala LAN:</strong> Se usarán automáticamente todos los jugadores conectados en la sala (mínimo 3). Cada teléfono recibirá su rol secreto de forma privada.
+  </div>
+
+  <!-- Word Packs Selector -->
+  <div class="card col">
+    <div class="row between">
+      <div class="row" style="gap:8px">
+        <h3>Paquetes de Palabras</h3>
+        <span id="activePackCountBadge" class="badge ok">0 palabras</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="openAiWordsModal()">+ IA</button>
+    </div>
+    <div class="pack-presets">
+      <button type="button" class="preset-btn" onclick="applyPackPreset('all')">Todas</button>
+      <button type="button" class="preset-btn" onclick="applyPackPreset('universal')">Universal</button>
+      <button type="button" class="preset-btn" onclick="applyPackPreset('venezuela')">Venezuela</button>
+      <button type="button" class="preset-btn" onclick="applyPackPreset('kids')">Niños</button>
+    </div>
+    <div id="packToggleGrid" class="pack-grid"></div>
   </div>
 
   <button type="button" class="btn btn-success btn-block" onclick="startSelectedGame()">Comenzar Partida</button>
@@ -275,136 +365,170 @@
     <button type="button" class="btn btn-sm btn-ink" onclick="skipOfflineDrawer()">Saltar dibujante</button>
   </div>
 
-  <div class="card" style="padding:10px">
-    <div id="startStage" class="start-stage"></div>
-    <div id="boardGrid" class="board-grid"></div>
-  </div>
-
-  <!-- Turn Panel -->
-  <div id="turnPanel" class="card col center">
-    <h3 id="phaseTitle">Lanza el dado</h3>
-    <p id="phaseDesc" class="subtitle"></p>
-
-    <div id="diceArea" class="col center" style="margin:6px 0">
-      <div id="diceBox" class="dice-box">?</div>
-      <div id="virtualDiceBtns" class="row center">
-        <button type="button" class="btn btn-ink" onclick="rollVirtualDice()">Lanzar Dado</button>
-      </div>
-      <div id="physicalDiceBtns" class="row center" style="display:none">
-        <button type="button" class="btn btn-sm" onclick="applyDice(1)">1</button>
-        <button type="button" class="btn btn-sm" onclick="applyDice(2)">2</button>
-        <button type="button" class="btn btn-sm" onclick="applyDice(3)">3</button>
-        <button type="button" class="btn btn-sm" onclick="applyDice(4)">4</button>
-        <button type="button" class="btn btn-sm" onclick="applyDice(5)">5</button>
-        <button type="button" class="btn btn-sm" onclick="applyDice(6)">6</button>
+  <div class="game-layout">
+    <div class="game-board-col">
+      <div class="card" style="padding:10px">
+        <div id="startStage" class="start-stage"></div>
+        <div id="boardGrid" class="board-grid"></div>
       </div>
     </div>
 
-    <!-- Auction Area -->
-    <div id="auctionArea" class="col center" style="display:none; width:100%">
-      <span class="badge warn" id="auctionBidBadge">Puja inicial: 8 trazos</span>
-      <p class="subtitle">¿En cuántos trazos puedes lograr que tu equipo adivine?</p>
-      <div class="row center" id="auctionTeamBtns"></div>
-      <button type="button" class="btn btn-success btn-block" id="btnConfirmAuction" onclick="confirmAuctionWinner()">Cerrar Subasta y Dibujar</button>
-    </div>
+    <div class="game-main-col">
+      <!-- Turn Panel -->
+      <div id="turnPanel" class="card col center">
+        <h3 id="phaseTitle">Lanza el dado</h3>
+        <p id="phaseDesc" class="subtitle"></p>
 
-    <!-- Spy / Reveal -->
-    <div id="spyArea" class="col center" style="display:none; width:100%">
-      <div id="specialCallout" class="special-callout" style="display:none"></div>
-      <p id="spyHint" class="subtitle">Solo el dibujante debe mirar la pantalla</p>
-      <button type="button" class="btn btn-warning" id="btnRevealWord" onclick="revealWordCard()">Ver mi palabra</button>
-    </div>
+        <div id="diceArea" class="col center" style="margin:6px 0">
+          <div id="diceBox" class="dice-box">?</div>
+          <div id="virtualDiceBtns" class="row center">
+            <button type="button" class="btn btn-ink" onclick="rollVirtualDice()">Lanzar Dado</button>
+          </div>
+          <div id="physicalDiceBtns" class="row center" style="display:none">
+            <button type="button" class="btn btn-sm" onclick="applyDice(1)">1</button>
+            <button type="button" class="btn btn-sm" onclick="applyDice(2)">2</button>
+            <button type="button" class="btn btn-sm" onclick="applyDice(3)">3</button>
+            <button type="button" class="btn btn-sm" onclick="applyDice(4)">4</button>
+            <button type="button" class="btn btn-sm" onclick="applyDice(5)">5</button>
+            <button type="button" class="btn btn-sm" onclick="applyDice(6)">6</button>
+          </div>
+        </div>
 
-    <!-- Word Ready -->
-    <div id="wordReadyArea" class="col center" style="display:none; width:100%">
-      <div class="word-reveal-card col center">
-        <span id="catBadge" class="badge neutral">Categoría</span>
-        <h2 id="wordDisplay" style="font-size:1.85rem; margin:4px 0">---</h2>
-      </div>
-      <div class="row center">
-        <button type="button" class="btn btn-sm" id="btnWildSwap" onclick="useWildcard('swap')">Cambio limpio</button>
-      </div>
-      <button type="button" class="btn btn-success btn-block" id="btnStartDrawing" onclick="beginDrawingTurn()">Empezar a dibujar</button>
-    </div>
-  </div>
+        <!-- Auction Area -->
+        <div id="auctionArea" class="col center" style="display:none; width:100%">
+          <span class="badge warn" id="auctionBidBadge">Puja inicial: 8 trazos</span>
+          <p class="subtitle">¿En cuántos trazos puedes lograr que tu equipo adivine?</p>
+          <div class="row center" id="auctionTeamBtns"></div>
+          <button type="button" class="btn btn-success btn-block" id="btnConfirmAuction" onclick="confirmAuctionWinner()">Cerrar Subasta y Dibujar</button>
+        </div>
 
-  <!-- Draw Stage -->
-  <div id="drawStage" class="draw-stage card col" style="display:none">
-    <div class="draw-topbar row between">
-      <div class="draw-topbar-badges">
-        <span id="fsTimer" class="badge warn">60s</span>
-        <span id="relayBadge" class="badge cyan" style="display:none">Relevo: 10s</span>
-        <span id="drawerInfoBadge" class="badge neutral">Dibujante</span>
-        <span id="strokeLimitBadge" class="badge purp" style="display:none">Trazos: 0/5</span>
-      </div>
-      <div class="draw-topbar-actions">
-        <button type="button" class="word-pill" id="holdWordBtn"
-          onpointerdown="showHoldWord(true)" onpointerup="showHoldWord(false)" onpointerleave="showHoldWord(false)" onpointercancel="showHoldWord(false)">
-          Ver palabra
-        </button>
-        <button type="button" class="btn btn-sm btn-ghost" id="btnDrawFs" onclick="toggleDrawFs()">Pantalla completa</button>
-      </div>
-    </div>
+        <!-- Spy / Reveal -->
+        <div id="spyArea" class="col center" style="display:none; width:100%">
+          <div id="specialCallout" class="special-callout" style="display:none"></div>
+          <p id="spyHint" class="subtitle">Solo el dibujante debe mirar la pantalla</p>
+          <button type="button" class="btn btn-warning" id="btnRevealWord" onclick="revealWordCard()">Ver mi palabra</button>
+        </div>
 
-    <div id="sabotageBanner" class="sabotage-banner" role="status">
-      <div class="row between" style="width:100%">
-        <span id="sabotageText">Sabotaje activo</span>
-        <span id="sabotageTimer" class="badge err">15s</span>
-      </div>
-      <div class="sabotage-progress">
-        <div id="sabotageProgressFill" class="sabotage-progress-fill"></div>
-      </div>
-    </div>
-
-    <div class="canvas-wrap" id="canvasWrap">
-      <canvas id="drawCanvas"></canvas>
-      <div class="blind-mask" id="blindMask">
-        <span class="badge warn">MODO A CIEGAS</span>
-        <h3 style="color:#fff">Dibuja de memoria</h3>
-        <p class="subtitle">Tu pantalla está oculta, pero los demás ven tus trazos en vivo.</p>
-      </div>
-    </div>
-
-    <!-- Buzzer box for All Play tiles -->
-    <div id="buzzerBox" class="col center" style="display:none; padding:4px 8px">
-      <button type="button" class="buzzer-btn" id="btnBuzzer" onclick="pressBuzzer()">¡LO SÉ! (BUZZER)</button>
-      <div id="buzzerResult" class="col center" style="display:none; width:100%">
-        <strong id="buzzerWinnerText" style="color:var(--ink)"></strong>
-        <div class="row center" id="buzzerJudgeBtns">
-          <button type="button" class="btn btn-success btn-sm" onclick="resolveBuzzer(true)">Acertó</button>
-          <button type="button" class="btn btn-accent btn-sm" onclick="resolveBuzzer(false)">Falló (seguir)</button>
+        <!-- Word Ready -->
+        <div id="wordReadyArea" class="col center" style="display:none; width:100%">
+          <div class="word-reveal-card col center">
+            <span id="catBadge" class="badge neutral">Categoría</span>
+            <h2 id="wordDisplay" style="font-size:1.85rem; margin:4px 0">---</h2>
+          </div>
+          <div class="row center">
+            <button type="button" class="btn btn-sm" id="btnWildSwap" onclick="useWildcard('swap')">Cambio limpio</button>
+          </div>
+          <button type="button" class="btn btn-success btn-block" id="btnStartDrawing" onclick="beginDrawingTurn()">Empezar a dibujar</button>
         </div>
       </div>
-    </div>
 
-    <div class="draw-dock">
-      <div class="draw-tools-row" id="drawToolsRow">
-        <div class="palette-row" id="colorPalette"></div>
-        <div class="tool-btns-row">
-          <button type="button" class="btn btn-sm btn-icon size-btn" data-size="3" onclick="setSize(3)" aria-label="Pincel fino">S</button>
-          <button type="button" class="btn btn-sm btn-icon size-btn active" data-size="7" onclick="setSize(7)" aria-label="Pincel medio">M</button>
-          <button type="button" class="btn btn-sm btn-icon size-btn" data-size="14" onclick="setSize(14)" aria-label="Pincel grueso">L</button>
-          <button type="button" class="btn btn-sm btn-icon" id="btnEraser" onclick="setEraser()" aria-label="Borrador" title="Borrador">
-            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21.6 7.4c.8.8.8 2 0 2.8L11.5 20.3"/></svg>
-          </button>
-          <button type="button" class="btn btn-sm btn-icon" id="btnUndo" onclick="undoStroke()" aria-label="Deshacer" title="Deshacer">
-            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
-          </button>
-          <button type="button" class="btn btn-sm btn-icon" id="btnClear" onclick="clearCanvas(true)" aria-label="Limpiar lienzo" title="Limpiar">
-            <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-          </button>
+      <!-- Draw Stage -->
+      <div id="drawStage" class="draw-stage card col" style="display:none">
+        <div class="draw-topbar row between">
+          <div class="draw-topbar-badges">
+            <span id="fsTimer" class="badge warn">60s</span>
+            <span id="relayBadge" class="badge cyan" style="display:none">Relevo: 10s</span>
+            <span id="drawerInfoBadge" class="badge neutral">Dibujante</span>
+            <span id="strokeLimitBadge" class="badge purp" style="display:none">Trazos: 0/5</span>
+          </div>
+          <div class="draw-topbar-actions">
+            <button type="button" class="word-pill" id="holdWordBtn"
+              onpointerdown="showHoldWord(true)" onpointerup="showHoldWord(false)" onpointerleave="showHoldWord(false)" onpointercancel="showHoldWord(false)">
+              Ver palabra
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnDrawFs" onclick="toggleDrawFs()">Pantalla completa</button>
+          </div>
         </div>
-      </div>
-      <div class="row" id="drawActionRow">
-        <button type="button" class="btn btn-sm btn-warning" id="btnWildTime" onclick="useWildcard('time')">+15s</button>
-        <button type="button" class="btn btn-sm btn-purple" id="btnSabotageLive" onclick="openSabotageModal()">Sabotear</button>
-        <button type="button" class="btn btn-sm" id="btnBlindReveal" style="display:none" onclick="toggleBlindPeek()">Ver dibujo</button>
-        <button type="button" class="btn btn-success" id="btnGuessed" style="flex:1" onclick="finishTurn(true)">Adivinaron</button>
-        <button type="button" class="btn btn-accent" id="btnMissed" style="flex:1" onclick="finishTurn(false)">Fallaron</button>
+
+        <div id="sabotageBanner" class="sabotage-banner" role="status">
+          <div class="row between" style="width:100%">
+            <span id="sabotageText">Sabotaje activo</span>
+            <span id="sabotageTimer" class="badge err">15s</span>
+          </div>
+          <div class="sabotage-progress">
+            <div id="sabotageProgressFill" class="sabotage-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="drawCanvas"></canvas>
+          <div class="blind-mask" id="blindMask">
+            <span class="badge warn">MODO A CIEGAS</span>
+            <h3 style="color:#fff">Dibuja de memoria</h3>
+            <p class="subtitle">Tu pantalla está oculta, pero los demás ven tus trazos en vivo.</p>
+          </div>
+        </div>
+
+        <!-- Offline Medium Card (Paper / Whiteboard) -->
+        <div id="offlineMediumCard" class="offline-medium-card" style="display:none">
+          <span id="offlineMediumCat" class="badge cyan">Categoría</span>
+          <h3 id="offlineMediumTitle">Dibuja en papel y lápiz</h3>
+          <div id="offlineMediumTimer" class="offline-medium-timer">60s</div>
+          <p class="subtitle">Al terminar el tiempo o adivinar, marca el resultado abajo.</p>
+        </div>
+
+        <!-- Buzzer box for All Play tiles -->
+        <div id="buzzerBox" class="col center" style="display:none; padding:4px 8px">
+          <button type="button" class="buzzer-btn" id="btnBuzzer" onclick="pressBuzzer()">¡LO SÉ! (BUZZER)</button>
+          <div id="buzzerResult" class="col center" style="display:none; width:100%">
+            <strong id="buzzerWinnerText" style="color:var(--ink)"></strong>
+            <div class="row center" id="buzzerJudgeBtns">
+              <button type="button" class="btn btn-success btn-sm" onclick="resolveBuzzer(true)">Acertó</button>
+              <button type="button" class="btn btn-accent btn-sm" onclick="resolveBuzzer(false)">Falló (seguir)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="draw-dock">
+          <div class="draw-tools-row" id="drawToolsRow">
+            <div class="palette-row" id="colorPalette"></div>
+            <div class="tool-btns-row">
+              <button type="button" class="btn btn-sm btn-icon size-btn" data-size="3" onclick="setSize(3)" aria-label="Pincel fino" title="Fino">
+                <span class="brush-dot brush-s"></span>
+              </button>
+              <button type="button" class="btn btn-sm btn-icon size-btn active" data-size="7" onclick="setSize(7)" aria-label="Pincel medio" title="Medio">
+                <span class="brush-dot brush-m"></span>
+              </button>
+              <button type="button" class="btn btn-sm btn-icon size-btn" data-size="14" onclick="setSize(14)" aria-label="Pincel grueso" title="Grueso">
+                <span class="brush-dot brush-l"></span>
+              </button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnEraser" onclick="setEraser()" aria-label="Borrador" title="Borrador">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21.6 7.4c.8.8.8 2 0 2.8L11.5 20.3"/></svg>
+              </button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnUndo" onclick="undoStroke()" aria-label="Deshacer" title="Deshacer">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+              </button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnRedo" onclick="redoStroke()" aria-label="Rehacer" title="Rehacer" disabled>
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+              </button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnClear" onclick="clearCanvas(true)" aria-label="Limpiar lienzo" title="Limpiar">
+                <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="row" id="drawActionRow">
+            <button type="button" class="btn btn-sm btn-warning" id="btnWildTime" onclick="useWildcard('time')">+15s</button>
+            <button type="button" class="btn btn-sm btn-purple" id="btnSabotageLive" onclick="openSabotageModal()">Sabotear</button>
+            <button type="button" class="btn btn-sm" id="btnBlindReveal" style="display:none" onclick="toggleBlindPeek()">Ver dibujo</button>
+            <button type="button" class="btn btn-success" id="btnGuessed" style="flex:1" onclick="finishTurn(true)">Adivinaron</button>
+            <button type="button" class="btn btn-accent" id="btnMissed" style="flex:1" onclick="finishTurn(false)">Fallaron</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </section>
+
+<!-- ===================== TURN SUMMARY OVERLAY ===================== -->
+<div id="turnSummaryOverlay" class="modal-backdrop">
+  <div class="modal summary-modal center">
+    <span id="sumBadge" class="badge ok">¡Acertada!</span>
+    <h2 id="sumWord" style="font-size:1.85rem; letter-spacing:-0.03em">---</h2>
+    <p id="sumDelta" class="subtitle"></p>
+    <img id="sumImg" class="summary-preview-img" alt="Resumen del dibujo" style="display:none">
+    <button type="button" id="btnSummaryNext" class="btn btn-ink btn-block" onclick="proceedAfterTurnSummary()">Siguiente turno →</button>
+  </div>
+</div>
 
 <!-- ===================== IMPOSTOR GAME SCREEN ===================== -->
 <section id="scrImpostor" class="screen">
@@ -448,6 +572,7 @@
       <h3>¿Quién es el Impostor?</h3>
       <span id="impVoteProgress" class="badge neutral">Votos: 0/0</span>
     </div>
+    <div id="impVoterBanner" class="info-callout" style="display:none; width:100%"></div>
     <p class="subtitle">Vota por quien crees que no conocía la palabra:</p>
     <div id="impVoteList" class="col" style="width:100%"></div>
     <button type="button" class="btn btn-accent btn-block" id="btnImpRevealResult" style="display:none" onclick="impFinishVoting()">Revelar al Impostor</button>
@@ -486,7 +611,7 @@
       <h3>Museo de la Partida</h3>
       <span class="badge ok" id="museumCountBadge">0 obras</span>
     </div>
-    <p class="subtitle" style="text-align:left">Descarga en PNG los dibujos más memorables de esta partida:</p>
+    <p class="subtitle" style="text-align:left">Comparte pósters cuadrados (1080×1080) de los mejores dibujos:</p>
     <div id="museumGrid" class="museum-grid"></div>
   </div>
 
@@ -518,10 +643,23 @@
       </div>
       <button type="button" class="btn btn-sm btn-ghost" onclick="closeWordsModal()">✕</button>
     </div>
-    <p class="subtitle">Agrega palabras propias o importa/exporta paquetes en JSON.</p>
-    <select id="newWordCat"></select>
-    <input type="text" id="newWordInput" placeholder="Nueva palabra...">
-    <button type="button" class="btn btn-ink" onclick="addCustomWord()">Agregar Palabra</button>
+    <button type="button" class="btn btn-purple btn-block" onclick="openAiWordsModal()">✨ Crear categoría con IA (opcional)</button>
+
+    <div class="row" style="flex-wrap:nowrap">
+      <select id="newWordCat" style="flex:1" onchange="renderWordsPreviewList()"></select>
+      <button type="button" id="btnDeleteCustomCat" class="btn btn-sm btn-accent btn-icon" style="display:none" onclick="deleteSelectedCustomCategory()" title="Eliminar categoría propia" aria-label="Eliminar categoría">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      </button>
+    </div>
+
+    <input type="text" id="wordsSearchInput" placeholder="Filtrar palabras en esta categoría..." oninput="renderWordsPreviewList()">
+    <div id="wordsPreviewList" class="words-preview-box"></div>
+
+    <div class="local-add-row">
+      <input type="text" id="newWordInput" maxlength="40" placeholder="Nueva palabra..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomWord();}">
+      <button type="button" class="btn btn-ink" onclick="addCustomWord()">Agregar</button>
+    </div>
+
     <div class="row">
       <button type="button" class="btn btn-sm" style="flex:1" onclick="exportWordsJson()">Exportar JSON</button>
       <label class="btn btn-sm" style="flex:1; cursor:pointer">
@@ -529,7 +667,103 @@
         <input type="file" accept=".json" style="display:none" onchange="importWordsJson(event)">
       </label>
     </div>
-    <button type="button" class="btn btn-sm btn-ghost" onclick="resetUsedWords()">Reiniciar historial anti-repetición</button>
+    <div class="row">
+      <button type="button" class="btn btn-sm btn-ghost" style="flex:1" onclick="resetUsedWords()">Reiniciar usadas</button>
+      <button type="button" class="btn btn-sm btn-ghost" style="flex:1" onclick="restoreDefaultWordsPrompt()">Restaurar original</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== BYOK AI CATEGORY GENERATOR MODAL ===================== -->
+<div id="aiWordsModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="row between">
+      <div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">
+        <h3 style="white-space:nowrap">Generador IA</h3>
+        <span class="badge purp">BYOK</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" style="flex-shrink:0" onclick="closeAiWordsModal()">✕</button>
+    </div>
+    <p class="subtitle">Opcional: usa tu propia clave API para crear listas dibujables y guardarlas 100% offline. La clave nunca sale de este teléfono.</p>
+
+    <details id="aiKeyDetails" class="ai-details">
+      <summary>Configurar proveedor y API Key</summary>
+      <div class="col" style="margin-top:8px">
+        <select id="aiProvider" onchange="onAiProviderChange()" style="font-size:0.86rem">
+          <option value="gemini">Google Gemini</option>
+          <option value="openai">OpenAI (ChatGPT)</option>
+          <option value="groq">Groq (Llama)</option>
+          <option value="custom">Endpoint HTTPS</option>
+        </select>
+        <input type="password" id="aiApiKey" autocomplete="off" placeholder="Pega tu API Key personal..." style="font-size:0.86rem">
+        <input type="text" id="aiModel" placeholder="gemini-2.5-flash (predeterminado)" style="font-size:0.86rem">
+        <div id="aiCustomWrap" class="col" style="display:none">
+          <input type="text" id="aiCustomEndpoint" placeholder="Endpoint HTTPS (ej. servidor/v1/chat/completions)" style="font-size:0.86rem">
+        </div>
+      </div>
+    </details>
+
+    <input type="text" id="aiTopicInput" maxlength="60" placeholder="Tema: Ej. Videojuegos retro, Comida japonesa...">
+    <div class="ai-topic-chips">
+      <button type="button" class="preset-btn" onclick="pickAiTopicChip('Videojuegos retro')">Videojuegos retro</button>
+      <button type="button" class="preset-btn" onclick="pickAiTopicChip('Anime clásico')">Anime clásico</button>
+      <button type="button" class="preset-btn" onclick="pickAiTopicChip('Fiesta latina')">Fiesta latina</button>
+      <button type="button" class="preset-btn" onclick="pickAiTopicChip('Mitología')">Mitología</button>
+      <button type="button" class="preset-btn" onclick="pickAiTopicChip('Ciencia y espacio')">Espacio</button>
+    </div>
+
+    <div class="row" style="flex-wrap:nowrap">
+      <select id="aiDifficulty" style="flex:1;min-width:0;font-size:0.86rem">
+        <option value="easy">Fácil (Niños)</option>
+        <option value="normal" selected>Normal</option>
+        <option value="hard">Difícil (Reto)</option>
+      </select>
+      <select id="aiCount" style="width:142px;flex-shrink:0;font-size:0.86rem">
+        <option value="15">15 palabras</option>
+        <option value="25" selected>25 palabras</option>
+        <option value="35">35 palabras</option>
+      </select>
+    </div>
+
+    <button type="button" id="btnGenerateAi" class="btn btn-purple btn-block" onclick="runAiWordGeneration()">✨ Generar categoría con IA</button>
+    <div id="aiStatusText" class="badge neutral" style="display:none; white-space:normal; text-align:left; line-height:1.35"></div>
+
+    <div id="aiPreviewBox" class="col" style="display:none">
+      <input type="text" id="aiCategoryName" maxlength="40" placeholder="Nombre de la categoría...">
+      <div id="aiPreviewChips" class="ai-preview-chips"></div>
+      <button type="button" id="btnSaveAiCategory" class="btn btn-success btn-block" onclick="saveAiCategoryToBank()">Guardar en Banco Offline (0)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== RULES MODAL ===================== -->
+<div id="rulesModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="row between">
+      <h3>Cómo jugar Drawdle</h3>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="closeRulesModal()">✕</button>
+    </div>
+    <div class="rules-list">
+      <div class="rule-item"><strong>Clásico</strong><p class="subtitle">Lanza el dado, avanza en el tablero serpenteante y dibuja antes de que se acabe el tiempo. Casillas especiales activan Todos Juegan (Buzzer), Relámpago, Reto y Robo.</p></div>
+      <div class="rule-item"><strong>El Impostor</strong><p class="subtitle">Todos reciben la palabra excepto 1 impostor. Cada jugador hace 1 solo trazo continuo por ronda. Al final votan para descubrir quién fingió saberla.</p></div>
+      <div class="rule-item"><strong>A Ciegas</strong><p class="subtitle">El dibujante dibuja sobre un lienzo oculto mientras el resto ve sus trazos en vivo.</p></div>
+      <div class="rule-item"><strong>Subasta</strong><p class="subtitle">Los equipos apuestan en cuántos trazos pueden acertar. Cumplir la meta duplica el avance; fallar premia a los rivales.</p></div>
+      <div class="rule-item"><strong>Relevos 10s</strong><p class="subtitle">Cada 10 segundos cambia el dibujante dentro del mismo equipo. ¡A coordinarse rápido!</p></div>
+      <div class="rule-item"><strong>Sabotajes en vivo</strong><p class="subtitle">Cada equipo tiene 1 sabotaje: Tinta Invisible, Lienzo Invertido 180°, Un Solo Trazo o Brocha Gorda sin borrador.</p></div>
+    </div>
+    <button type="button" class="btn btn-ink btn-block" onclick="closeRulesModal()">¡Entendido!</button>
+  </div>
+</div>
+
+<!-- ===================== CONFIRM MODAL ===================== -->
+<div id="confirmModal" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="confirmTitle">¿Confirmar acción?</h3>
+    <p id="confirmDesc" class="subtitle"></p>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" style="flex:1" onclick="closeConfirmModal()">Cancelar</button>
+      <button type="button" id="btnConfirmOk" class="btn btn-accent" style="flex:1" onclick="acceptConfirmModal()">Confirmar</button>
+    </div>
   </div>
 </div>
 
@@ -564,6 +798,7 @@
 <script src="./js/qr.js"></script>
 <script src="./js/canvas.js"></script>
 <script src="./js/lan.js"></script>
+<script src="./js/ai.js"></script>
 <script src="./js/updater.js"></script>
 <script src="./js/game.js"></script>
 </body>

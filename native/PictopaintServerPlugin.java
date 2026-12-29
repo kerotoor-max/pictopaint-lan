@@ -29,7 +29,7 @@ public class PictopaintServerPlugin extends Plugin {
     private static final int WS_PORT = 8081;
 
     private final Object serverLock = new Object();
-    private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService bgExecutor = Executors.newFixedThreadPool(2);
     private LocalHttpServer httpServer;
     private LocalWsServer wsServer;
     private volatile boolean isRunning = false;
@@ -90,7 +90,9 @@ public class PictopaintServerPlugin extends Plugin {
     @PluginMethod
     public void getAppVersion(PluginCall call) {
         try {
-            call.resolve(AppUpdater.getInstalledVersion(getContext()));
+            JSObject info = AppUpdater.getInstalledVersion(getContext());
+            info.put("selfUpdateEnabled", BuildConfig.ALLOW_SELF_UPDATE);
+            call.resolve(info);
         } catch (Exception e) {
             call.reject("No se pudo leer la versión instalada: " + e.getMessage());
         }
@@ -98,7 +100,11 @@ public class PictopaintServerPlugin extends Plugin {
 
     @PluginMethod
     public void checkUpdate(PluginCall call) {
-        updateExecutor.execute(() -> {
+        if (!BuildConfig.ALLOW_SELF_UPDATE) {
+            call.reject("Actualizaciones administradas por Google Play");
+            return;
+        }
+        bgExecutor.execute(() -> {
             try {
                 JSObject result = AppUpdater.checkForUpdate(getContext());
                 call.resolve(result);
@@ -110,12 +116,16 @@ public class PictopaintServerPlugin extends Plugin {
 
     @PluginMethod
     public void installUpdate(PluginCall call) {
+        if (!BuildConfig.ALLOW_SELF_UPDATE) {
+            call.reject("Actualizaciones administradas por Google Play");
+            return;
+        }
         String downloadUrl = call.getString("downloadUrl", "");
         if (downloadUrl == null || downloadUrl.isEmpty()) {
             call.reject("URL de actualización inválida");
             return;
         }
-        updateExecutor.execute(() -> {
+        bgExecutor.execute(() -> {
             try {
                 JSObject result = AppUpdater.downloadAndInstall(
                     getContext(),
@@ -135,9 +145,57 @@ public class PictopaintServerPlugin extends Plugin {
         });
     }
 
+    @PluginMethod
+    public void generateAiWords(PluginCall call) {
+        String provider = call.getString("provider", "gemini");
+        String apiKey = call.getString("apiKey", "");
+        String model = call.getString("model", "");
+        String customEndpoint = call.getString("customEndpoint", "");
+        String topic = call.getString("topic", "");
+        String difficulty = call.getString("difficulty", "normal");
+        int count = call.getInt("count", 25);
+
+        bgExecutor.execute(() -> {
+            try {
+                JSObject result = AiWordGenerator.generateCategory(
+                    provider, apiKey, model, customEndpoint, topic, difficulty, count
+                );
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : "No se pudo generar la categoría");
+            }
+        });
+    }
+
+    @PluginMethod
+    public void shareFile(PluginCall call) {
+        String base64Data = call.getString("base64", "");
+        String filename = call.getString("filename", "drawdle-obra.png");
+        String mimeType = call.getString("mimeType", "image/png");
+        String title = call.getString("title", "Compartir desde Drawdle");
+        bgExecutor.execute(() -> {
+            try {
+                JSObject result = FileShareHelper.shareBase64File(
+                    getContext(), base64Data, filename, mimeType, title
+                );
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject("No se pudo compartir el archivo: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void minimizeApp(PluginCall call) {
+        if (getActivity() != null) {
+            getActivity().runOnUiThread(() -> getActivity().moveTaskToBack(true));
+        }
+        call.resolve();
+    }
+
     @Override
     protected void handleOnDestroy() {
-        updateExecutor.shutdownNow();
+        bgExecutor.shutdownNow();
         synchronized (serverLock) {
             shutdownInternal();
         }
