@@ -295,9 +295,22 @@ function syncSettingsUI() {
     vBtn.setAttribute("aria-label", appSettings.vibration ? "Desactivar vibración" : "Activar vibración");
     vBtn.title = appSettings.vibration ? "Vibración ON" : "Vibración OFF";
   }
+  const sSet = document.getElementById("btnSettingsSound");
+  if (sSet) {
+    sSet.textContent = appSettings.sound ? "Sonido: ON" : "Sonido: OFF";
+    sSet.className = "btn btn-sm " + (appSettings.sound ? "btn-success" : "btn-ghost");
+    sSet.setAttribute("aria-pressed", appSettings.sound ? "true" : "false");
+  }
+  const vSet = document.getElementById("btnSettingsVib");
+  if (vSet) {
+    vSet.textContent = appSettings.vibration ? "Vibración: ON" : "Vibración: OFF";
+    vSet.className = "btn btn-sm " + (appSettings.vibration ? "btn-success" : "btn-ghost");
+    vSet.setAttribute("aria-pressed", appSettings.vibration ? "true" : "false");
+  }
 }
 
 let audioCtx = null;
+let lastUiClickAt = 0;
 
 function ensureAudio() {
   if (!appSettings.sound) return null;
@@ -330,6 +343,50 @@ function beep(freq = 520, dur = 0.09, type = "triangle", vol = 0.085) {
     o.start();
     o.stop(ctx.currentTime + dur + 0.02);
   } catch (e) {}
+}
+
+function playUiClick(kind = "default") {
+  if (!appSettings.sound) return;
+  const now = Date.now();
+  if (now - lastUiClickAt < 45) return;
+  lastUiClickAt = now;
+  if (kind === "primary") {
+    beep(620, 0.045, "triangle", 0.055);
+    setTimeout(() => beep(780, 0.05, "sine", 0.05), 32);
+  } else if (kind === "back") {
+    beep(480, 0.04, "sine", 0.045);
+    setTimeout(() => beep(370, 0.05, "sine", 0.04), 28);
+  } else if (kind === "danger") {
+    beep(320, 0.065, "triangle", 0.06);
+  } else if (kind === "color") {
+    beep(820, 0.032, "sine", 0.045);
+  } else {
+    beep(660, 0.038, "sine", 0.045);
+  }
+}
+
+if (!window.__drawdleUiSfxBound) {
+  window.__drawdleUiSfxBound = true;
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest ? e.target.closest("button, summary, label.btn") : null;
+    if (!el) return;
+    if (el.disabled || el.getAttribute("aria-disabled") === "true") return;
+    if (el.getAttribute("data-sfx") === "none") return;
+
+    const cls = el.classList;
+    const txt = (el.textContent || "").trim().toLowerCase();
+    let kind = "default";
+    if (cls.contains("color-dot")) {
+      kind = "color";
+    } else if (cls.contains("btn-accent") || txt.includes("quitar") || txt.includes("cerrar sala") || txt.includes("eliminar")) {
+      kind = "danger";
+    } else if (cls.contains("btn-primary") || cls.contains("btn-success") || cls.contains("btn-ink") || cls.contains("btn-purple") || cls.contains("action-tile")) {
+      kind = "primary";
+    } else if (txt.startsWith("←") || txt === "✕" || txt === "salir" || txt === "cancelar" || txt === "cerrar") {
+      kind = "back";
+    }
+    playUiClick(kind);
+  }, true);
 }
 
 function playTapCue() {

@@ -1,6 +1,7 @@
 package com.pictopaint.app;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.util.Log;
 import android.view.WindowManager;
@@ -191,6 +192,25 @@ public class PictopaintServerPlugin extends Plugin {
             getActivity().runOnUiThread(() -> getActivity().moveTaskToBack(true));
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void openExternalUrl(PluginCall call) {
+        String url = call.getString("url", "");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("Solo se permiten enlaces HTTPS seguros");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("No se pudo abrir el navegador: " + e.getMessage());
+        }
     }
 
     @Override

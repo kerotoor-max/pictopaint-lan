@@ -1,5 +1,7 @@
 /* ===================== IN-APP APK UPDATER UI (100% OFFLINE-SAFE) ===================== */
-const FALLBACK_APP_VERSION = "1.2.1";
+const FALLBACK_APP_VERSION = "1.3.0";
+const GITHUB_REPO_SLUG = "kerotoor-max/pictopaint-lan";
+const GITHUB_LATEST_APK_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/Drawdle.apk`;
 let latestUpdateInfo = null;
 let updateDownloading = false;
 let updateListenerRegistered = false;
@@ -15,16 +17,48 @@ function getUpdaterPlugin() {
   return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PictopaintServer;
 }
 
+async function downloadApkFromWeb() {
+  let targetUrl = GITHUB_LATEST_APK_URL;
+  const host = (location.hostname || "").toLowerCase();
+  if (location.protocol === "http:" && host && host !== "drawdle.tskt.online") {
+    try {
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 1500);
+      const res = await fetch("/drawdle.apk", { method: "HEAD", cache: "no-store", signal: ctrl.signal });
+      clearTimeout(tm);
+      if (res && res.ok) targetUrl = "/drawdle.apk";
+    } catch (_) {}
+  }
+
+  const a = document.createElement("a");
+  a.href = targetUrl;
+  a.download = "Drawdle.apk";
+  if (targetUrl.startsWith("https://")) {
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+  }
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  if (typeof toast === "function") {
+    toast(targetUrl === "/drawdle.apk" ? "Descargando Drawdle.apk desde el anfitrión..." : "Abriendo descarga de Drawdle.apk...", "ok");
+  }
+}
+
 async function initUpdaterUI() {
   const badge = document.getElementById("appVersionBadge");
   const btn = document.getElementById("btnCheckUpdate");
+  const webApkBtn = document.getElementById("btnInstallApkWeb");
   const plugin = getUpdaterPlugin();
 
   if (!plugin || typeof plugin.getAppVersion !== "function") {
     if (badge) badge.textContent = `v${FALLBACK_APP_VERSION} · Web LAN`;
     if (btn) btn.style.display = "none";
+    if (webApkBtn) webApkBtn.style.display = "inline-flex";
     return;
   }
+
+  if (webApkBtn) webApkBtn.style.display = "none";
 
   try {
     const info = await plugin.getAppVersion();

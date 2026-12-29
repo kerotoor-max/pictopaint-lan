@@ -19,6 +19,7 @@ let hostImpWord = "";
 let hostImpImpostorId = "";
 let confirmCallback = null;
 let lastBackPressAt = 0;
+let lastAutoFsKey = "";
 
 /* ===================== LOCAL PLAYER BUILDER (ZERO COMMAS, ALL 5 MODES) ===================== */
 function loadLocalPlayers() {
@@ -256,7 +257,12 @@ function syncSetupSegments() {
 
 function openSetup(mode) {
   setupMode = mode;
-  document.getElementById("setupModeBadge").textContent = mode === "lan" ? "Sala LAN" : "Local";
+  const badgeEl = document.getElementById("setupModeBadge");
+  if (badgeEl) {
+    badgeEl.textContent = mode === "lan"
+      ? (typeof netTransport !== "undefined" && netTransport === "online" ? "Online" : "Sala LAN")
+      : "Local";
+  }
   const lanImpNote = document.getElementById("lanImpostorNote");
   if (lanImpNote) lanImpNote.style.display = mode === "lan" && selectedGameMode === "impostor" ? "block" : "none";
   syncSetupSegments();
@@ -316,6 +322,8 @@ function startSelectedGame() {
   hostImpWord = "";
   hostImpImpostorId = "";
   myLanSecret = null;
+  lastAutoFsKey = "";
+  clearGuessChat();
 
   if (selectedGameMode === "impostor") startImpostorGame();
   else startBoardGame();
@@ -430,9 +438,9 @@ function handleClientAction(msg) {
   const senderTeamIdx = getTeamIdxForClient(clientId);
 
   if (action === "dice_roll" && game.phase === "dice") {
-    if (senderTeamIdx === game.turnIdx || isActiveDrawer) rollVirtualDiceHost();
+    if (isActiveDrawer) rollVirtualDiceHost();
   } else if (action === "dice_physical" && game.phase === "dice") {
-    if (senderTeamIdx === game.turnIdx || isActiveDrawer) {
+    if (isActiveDrawer) {
       const val = Math.max(1, Math.min(6, parseInt(p.val, 10) || 1));
       applyDiceHost(val);
     }
@@ -454,8 +462,8 @@ function handleClientAction(msg) {
     finishTurnHost(!!p.guessed);
   } else if (action === "summary_next" && game.phase === "summary") {
     proceedAfterTurnSummary();
-  } else if (action === "buzzer_press" && game.phase === "draw" && game.specialActive === "all") {
-    if (senderTeamIdx >= 0 && !isActiveDrawer) {
+  } else if (action === "buzzer_press" && game.phase === "draw") {
+    if (senderTeamIdx >= 0 && !isActiveDrawer && isTeamEligibleToGuess(senderTeamIdx)) {
       const member = lobbyPlayers.find((x) => x.id === clientId);
       handleBuzzerHost(senderTeamIdx, member ? member.name : "Jugador");
     }
@@ -464,6 +472,10 @@ function handleClientAction(msg) {
   } else if (action === "sabotage_trigger" && game.phase === "draw") {
     if (senderTeamIdx >= 0 && senderTeamIdx !== game.turnIdx) {
       applySabotageHost(p.kind, senderTeamIdx);
+    }
+  } else if (action === "guess_chat" && game.phase === "draw") {
+    if (!isActiveDrawer && typeof p.text === "string") {
+      handleGuessChatHost(clientId, p.text);
     }
   }
 }
@@ -495,7 +507,7 @@ function buildTiles(count) {
   for (let i = 1; i <= count; i++) {
     let sp = null;
     if (i === count) sp = "goal";
-    else if (i % 5 === 0) sp = specials[(i / 5 - 1) % specials.length];
+    else if (i % 4 === 0) sp = specials[(i / 4 - 1) % specials.length];
     arr.push({ num: i, special: sp });
   }
   return arr;
@@ -525,9 +537,15 @@ function isMyTurnToRoll() {
   if (!game || isTvMode) return false;
   if (!lanMode) return true;
   const drawer = getCurrentDrawer();
-  if (drawer && drawer.id === myClientId) return true;
-  if (isLanHost) return true;
-  return getMyTeamIdx() === game.turnIdx;
+  if (!drawer) return isLanHost;
+  return drawer.id === myClientId;
+}
+
+function canMyClientBuzzNow() {
+  if (!game || game.phase !== "draw" || game.buzzer) return false;
+  if (!lanMode) return game.specialActive === "all";
+  if (isTvMode || isMyTurnToDraw()) return false;
+  return isTeamEligibleToGuess(getMyTeamIdx());
 }
 
 function canDrawWithLimits() {
@@ -660,14 +678,18 @@ function applyRemoteGameState(nextGame) {
 
   if (prevPhase === "draw" && prevDrawerId === myClientId && (game.phase !== "draw" || curDrawerId !== myClientId)) {
     forceFinishActiveStroke();
-    exitDrawFs();
+    if (game.phase !== "draw") exitDrawFs();
   }
   if (game.phase !== "draw" && prevPhase === "draw") {
     exitDrawFs();
     if (game.phase !== "summary") clearCanvas(false);
   }
+  if (game.phase === "draw" && prevPhase !== "draw") {
+    clearGuessChat();
+  }
   if (game.phase === "dice") {
     myLanSecret = null;
+    clearGuessChat();
   }
 
   // Trigger sabotage shake animation
@@ -709,11 +731,22 @@ function applyRemoteGameState(nextGame) {
     if (game.phase === "draw" && isMyTurnToDraw()) {
       playTurnCue();
       vibrate(45);
-      if (window.innerWidth <= 900 && (game.medium === "canvas" || game.medium === "mixed")) {
-        enterDrawFs();
-      }
     }
   }
+  if (game.phase === "draw") {
+    maybeAutoEnterDrawFs();
+  }
+}
+
+function maybeAutoEnterDrawFs() {
+  if (!game || game.phase !== "draw") return;
+  if (game.medium !== "canvas" && game.medium !== "mixed") return;
+  if (window.innerWidth > 900) return;
+  const drawer = getCurrentDrawer();
+  const key = `${game.turnIdx}_${drawer ? drawer.id : ""}_${game.pendingSteps || 0}`;
+  if (key === lastAutoFsKey) return;
+  lastAutoFsKey = key;
+  enterDrawFs();
 }
 
 function triggerStageShake() {
@@ -787,9 +820,9 @@ function updateTimerBadges() {
   }
 
   // Dynamic buzzer lockout button countdown (zero clock skew!)
-  if (game.specialActive === "all" && game.phase === "draw" && !game.buzzer) {
+  if (game.phase === "draw" && !game.buzzer && canMyClientBuzzNow()) {
     const btnBuzz = document.getElementById("btnBuzzer");
-    const myTeam = getMyTeamIdx();
+    const myTeam = Math.max(0, getMyTeamIdx());
     const lockSec = (game.buzzerLockoutSec && game.buzzerLockoutSec[myTeam]) || 0;
     if (btnBuzz) {
       btnBuzz.disabled = lockSec > 0;
@@ -943,9 +976,7 @@ function renderGame() {
   document.getElementById("spyArea").style.display = game.phase === "spy" ? "flex" : "none";
   document.getElementById("wordReadyArea").style.display = game.phase === "ready" ? "flex" : "none";
 
-  const diceBox = document.getElementById("diceBox");
-  diceBox.textContent = game.diceDisplay || "?";
-  diceBox.classList.toggle("rolling", !!game.diceRolling);
+  renderDiceVisual(game.diceDisplay, !!game.diceRolling);
 
   if (game.phase === "dice") {
     document.getElementById("phaseTitle").textContent = (drawer && drawer.name !== team.name)
@@ -955,10 +986,10 @@ function renderGame() {
       ? "Lanza el dado para definir el avance de esta ronda."
       : `Esperando a que ${drawerName} lance el dado...`;
     const isPhys = game.diceType === "physical";
-    document.getElementById("virtualDiceBtns").style.display = isPhys ? "none" : "flex";
-    document.getElementById("physicalDiceBtns").style.display = isPhys ? "flex" : "none";
+    document.getElementById("virtualDiceBtns").style.display = (canRoll && !isPhys) ? "flex" : "none";
+    document.getElementById("physicalDiceBtns").style.display = (canRoll && isPhys) ? "flex" : "none";
     document.querySelectorAll("#virtualDiceBtns button, #physicalDiceBtns button").forEach((b) => {
-      b.disabled = !canRoll || !!game.diceRolling;
+      b.disabled = !canRoll || !!game.diceRolling || !!game.diceLocked;
     });
   } else if (game.phase === "auction") {
     document.getElementById("phaseTitle").textContent = "Subasta de Trazos";
@@ -1022,7 +1053,8 @@ function renderGame() {
       }
     }
 
-    document.getElementById("drawToolsRow").style.display = (showCanvas && canDraw) ? "flex" : "none";
+    const showTools = showCanvas && canDraw;
+    document.getElementById("drawToolsRow").style.display = showTools ? "flex" : "none";
     document.getElementById("holdWordBtn").style.display = canDraw ? "inline-flex" : "none";
     document.getElementById("holdWordBtn").textContent = "Ver palabra";
     document.getElementById("btnDrawFs").style.display = showCanvas ? "inline-flex" : "none";
@@ -1031,7 +1063,7 @@ function renderGame() {
     document.getElementById("btnWildTime").style.display = canDraw ? "inline-flex" : "none";
     document.getElementById("btnWildTime").disabled = !team.wildcards.time || !canDraw;
 
-    const canJudge = canDraw || isLanHost || !lanMode;
+    const canJudge = canDraw;
     document.getElementById("btnGuessed").style.display = canJudge ? "inline-flex" : "none";
     document.getElementById("btnMissed").style.display = canJudge ? "inline-flex" : "none";
 
@@ -1064,27 +1096,56 @@ function renderGame() {
     );
     document.getElementById("btnSabotageLive").style.display = canSabotage ? "inline-flex" : "none";
 
+    const dock = document.getElementById("drawDock") || document.querySelector(".draw-dock");
+    if (dock) {
+      const anyActionVisible = Array.from(document.querySelectorAll("#drawActionRow button")).some(
+        (b) => b.style.display !== "none"
+      );
+      dock.classList.toggle("is-empty", !showTools && !anyActionVisible);
+    }
+
     const isAllPlay = game.specialActive === "all";
-    document.getElementById("buzzerBox").style.display = isAllPlay ? "flex" : "none";
-    if (isAllPlay) {
-      const btnBuzz = document.getElementById("btnBuzzer");
-      if (game.buzzer) {
-        btnBuzz.style.display = "none";
-        document.getElementById("buzzerResult").style.display = "flex";
-        document.getElementById("buzzerWinnerText").textContent =
-          `${game.buzzer.playerName} (${game.teams[game.buzzer.teamIdx]?.name || "Equipo"}) tocó primero`;
-        document.getElementById("buzzerJudgeBtns").style.display = canJudge ? "flex" : "none";
-      } else {
-        const showBuzz = (!canDraw && !isTvMode) || !lanMode;
-        btnBuzz.style.display = showBuzz ? "block" : "none";
-        document.getElementById("buzzerResult").style.display = "none";
-      }
+    const canBuzzNow = canMyClientBuzzNow();
+    const showBuzzWait = isAllPlay && !game.buzzer && canDraw;
+    document.getElementById("buzzerBox").style.display = (isAllPlay || !!game.buzzer || canBuzzNow) ? "flex" : "none";
+    const waitBadge = document.getElementById("buzzerWaitBadge");
+    if (waitBadge) waitBadge.style.display = showBuzzWait ? "inline-flex" : "none";
+    const btnBuzz = document.getElementById("btnBuzzer");
+    if (game.buzzer) {
+      btnBuzz.style.display = "none";
+      document.getElementById("buzzerResult").style.display = "flex";
+      document.getElementById("buzzerWinnerText").textContent =
+        `${game.buzzer.playerName} (${game.teams[game.buzzer.teamIdx]?.name || "Equipo"}) tocó primero`;
+      document.getElementById("buzzerJudgeBtns").style.display = canJudge ? "flex" : "none";
+    } else {
+      btnBuzz.style.display = canBuzzNow ? "block" : "none";
+      document.getElementById("buzzerResult").style.display = "none";
+    }
+
+    const guessBox = document.getElementById("guessChatBox");
+    if (guessBox) {
+      guessBox.style.display = lanMode ? "flex" : "none";
+      const inputRow = document.getElementById("guessInputRow");
+      if (inputRow) inputRow.style.display = canMyClientGuessNow() ? "flex" : "none";
+      if (lanMode) renderGuessChat();
     }
 
     if (showCanvas) resizeCanvas(false);
   }
 
   updateTimerBadges();
+}
+
+function renderDiceVisual(val, rolling) {
+  const diceBox = document.getElementById("diceBox");
+  const scene = document.getElementById("diceScene");
+  if (!diceBox) return;
+  const s = String(val ?? "?");
+  const validFace = /^[1-6]$/.test(s) ? s : "?";
+  diceBox.setAttribute("data-face", validFace);
+  diceBox.setAttribute("aria-label", rolling ? "Lanzando dado..." : (validFace === "?" ? "Dado listo" : `Dado: ${validFace}`));
+  diceBox.classList.toggle("rolling", Boolean(rolling));
+  if (scene) scene.classList.toggle("is-rolling", Boolean(rolling));
 }
 
 /* ===================== TURN ACTIONS ===================== */
@@ -1120,8 +1181,17 @@ function rollVirtualDiceHost() {
     }
     beep(680, 0.1);
     vibrate(35);
-    applyDiceHost(val);
-  }, 540);
+    game.diceLocked = true;
+    renderGame();
+    document.querySelectorAll("#virtualDiceBtns button, #physicalDiceBtns button").forEach((b) => { b.disabled = true; });
+    syncGameState();
+
+    setTimeout(() => {
+      if (!game || game.phase !== "dice") return;
+      game.diceLocked = false;
+      applyDiceHost(val);
+    }, 550);
+  }, 650);
 }
 
 function applyDice(val) {
@@ -1271,12 +1341,11 @@ function beginDrawingTurnHost() {
   game.phase = "draw";
   game.strokesUsed = 0;
   game.relayLeft = 10;
+  clearGuessChat();
   clearCanvas(true);
   sendActiveBoardSecretIfMatch();
   renderGame();
-  if (window.innerWidth <= 900 && isMyTurnToDraw() && (game.medium === "canvas" || game.medium === "mixed")) {
-    enterDrawFs();
-  }
+  maybeAutoEnterDrawFs();
   startTimer();
   syncGameState({ clearDrawHistory: true });
 }
@@ -1377,8 +1446,7 @@ function startTimer() {
         if (team && team.members && team.members.length > 1) {
           forceFinishActiveStroke();
           rotateToNextOnlineDrawer(team);
-          if (!isMyTurnToDraw()) exitDrawFs();
-          else if (window.innerWidth <= 900 && (game.medium === "canvas" || game.medium === "mixed")) enterDrawFs();
+          maybeAutoEnterDrawFs();
           const nextDrawer = getCurrentDrawer();
           msg = `¡RELEVO! Ahora dibuja ${nextDrawer ? nextDrawer.name : team.name}`;
           sendActiveBoardSecretIfMatch();
@@ -1526,9 +1594,9 @@ function applyLocalSabotageUI(canDraw) {
   if (game.sabotage.kind === "inverted" && canDraw) wrap.classList.add("inverted");
 }
 
-/* ===================== BUZZER (TODOS JUEGAN) ===================== */
+/* ===================== BUZZER (TODOS JUEGAN + 1v1 / GUESSERS) ===================== */
 function pressBuzzer() {
-  if (!game || game.phase !== "draw" || game.specialActive !== "all" || game.buzzer) return;
+  if (!canMyClientBuzzNow()) return;
   const myTeam = Math.max(0, getMyTeamIdx());
   if ((game.buzzerLockoutSec && game.buzzerLockoutSec[myTeam]) > 0) return;
 
@@ -1548,6 +1616,7 @@ function handleBuzzerHost(teamIdx, playerName) {
 }
 
 function resolveBuzzer(correct) {
+  if (lanMode && !isMyTurnToDraw()) return;
   if (lanMode && !isLanHost) {
     sendAction("buzzer_resolve", { correct });
     return;
@@ -1558,20 +1627,26 @@ function resolveBuzzer(correct) {
 function resolveBuzzerHost(correct) {
   if (!game || !game.buzzer) return;
   if (correct) {
-    clearInterval(timerInt);
-    timerInt = null;
-    exitDrawFs();
-    const winnerTeam = game.teams[game.buzzer.teamIdx];
-    winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
-    winnerTeam.hits++;
     const playerName = game.buzzer.playerName;
-    game.buzzer = null;
-    const art = captureToMuseum(true);
-    if (winnerTeam.pos >= game.tiles.length) {
-      triggerVictory(winnerTeam);
-      return;
+    if (game.specialActive === "all") {
+      clearInterval(timerInt);
+      timerInt = null;
+      forceFinishActiveStroke();
+      exitDrawFs();
+      const winnerTeam = game.teams[game.buzzer.teamIdx];
+      winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
+      winnerTeam.hits++;
+      game.buzzer = null;
+      const art = captureToMuseum(true);
+      if (winnerTeam.pos >= game.tiles.length) {
+        triggerVictory(winnerTeam);
+        return;
+      }
+      showTurnSummaryHost(true, `${playerName} (${winnerTeam.name}) +${game.pendingSteps} casillas`, art);
+    } else {
+      game.buzzer = null;
+      finishTurnHost(true, playerName);
     }
-    showTurnSummaryHost(true, `${playerName} (${winnerTeam.name}) +${game.pendingSteps} casillas`, art);
   } else {
     const failedTeam = game.buzzer.teamIdx;
     if (!game.buzzerLockoutSec) game.buzzerLockoutSec = {};
@@ -1581,6 +1656,168 @@ function resolveBuzzerHost(correct) {
     renderGame();
     syncGameState();
   }
+}
+
+/* ===================== QUICK-GUESS AUTO-MATCH CHAT ===================== */
+let guessChatLog = [];
+
+function clearGuessChat() {
+  guessChatLog = [];
+  renderGuessChat();
+}
+
+function normalizeGuessText(str) {
+  return String(str || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function levenshteinDist(a, b) {
+  if (a === b) return 0;
+  const al = a.length;
+  const bl = b.length;
+  if (Math.abs(al - bl) > 2) return 99;
+  if (!al) return bl;
+  if (!bl) return al;
+  let prev = Array.from({ length: bl + 1 }, (_, j) => j);
+  for (let i = 1; i <= al; i++) {
+    const cur = [i];
+    for (let j = 1; j <= bl; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur[j] = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[bl];
+}
+
+function isTeamEligibleToGuess(teamIdx) {
+  if (!game) return false;
+  if (game.specialActive === "all") return true;
+  const activeTeam = game.teams && game.teams[game.turnIdx];
+  if (activeTeam && Array.isArray(activeTeam.members) && activeTeam.members.length <= 1) return true;
+  return teamIdx === game.turnIdx;
+}
+
+function canMyClientGuessNow() {
+  if (!lanMode || isTvMode || !game || game.phase !== "draw" || isMyTurnToDraw()) return false;
+  return isTeamEligibleToGuess(getMyTeamIdx());
+}
+
+function submitGuessChat() {
+  if (!canMyClientGuessNow()) return;
+  const inp = document.getElementById("guessInput");
+  const raw = (inp ? inp.value : "").trim().slice(0, 40);
+  if (!raw) return;
+  if (inp) inp.value = "";
+  if (isLanHost) {
+    handleGuessChatHost(myClientId, raw);
+  } else {
+    sendAction("guess_chat", { text: raw });
+  }
+}
+
+function handleGuessChatHost(clientId, rawText) {
+  if (!isLanHost || !game || game.phase !== "draw") return;
+  const drawer = getCurrentDrawer();
+  if (drawer && drawer.id === clientId) return;
+
+  const clean = String(rawText || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!clean) return;
+
+  const member = lobbyPlayers.find((x) => x.id === clientId);
+  const senderName = member ? member.name : (clientId === myClientId ? getMyName() : "Jugador");
+  const senderTeamIdx = getTeamIdxForClient(clientId);
+  if (!isTeamEligibleToGuess(senderTeamIdx)) return;
+  const normGuess = normalizeGuessText(clean);
+  const normTarget = normalizeGuessText(hostBoardWord);
+  const baseId = "g_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5);
+
+  if (normGuess && normTarget && normGuess === normTarget) {
+    const hitItem = {
+      id: baseId,
+      sender: senderName,
+      teamIdx: senderTeamIdx,
+      text: `¡Acertó "${hostBoardWord}"!`,
+      tag: "¡Acertó!",
+      kind: "hit",
+      ts: Date.now()
+    };
+    onGuessChatMessage(hitItem);
+    broadcastChat(hitItem);
+
+    if (game.specialActive === "all" && senderTeamIdx >= 0 && game.teams[senderTeamIdx]) {
+      clearInterval(timerInt);
+      timerInt = null;
+      forceFinishActiveStroke();
+      exitDrawFs();
+      const winnerTeam = game.teams[senderTeamIdx];
+      winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
+      winnerTeam.hits++;
+      game.buzzer = null;
+      beep(880, 0.16);
+      vibrate(45);
+      const art = captureToMuseum(true);
+      if (winnerTeam.pos >= game.tiles.length) {
+        triggerVictory(winnerTeam);
+        return;
+      }
+      showTurnSummaryHost(true, `${senderName} (${winnerTeam.name}) +${game.pendingSteps} casillas`, art);
+    } else {
+      finishTurnHost(true, senderName);
+    }
+    return;
+  }
+
+  const isClose = Boolean(normTarget.length >= 5 && normGuess && levenshteinDist(normGuess, normTarget) === 1);
+  const item = {
+    id: baseId,
+    sender: senderName,
+    teamIdx: senderTeamIdx,
+    text: clean,
+    tag: isClose ? "¡Casi!" : "",
+    kind: isClose ? "close" : "guess",
+    ts: Date.now()
+  };
+  if (isClose) beep(720, 0.08);
+  onGuessChatMessage(item);
+  broadcastChat(item);
+}
+
+function onGuessChatMessage(item) {
+  if (!item || !item.text) return;
+  if (item.id && guessChatLog.some((x) => x.id === item.id)) return;
+  guessChatLog.push(item);
+  if (guessChatLog.length > 24) guessChatLog = guessChatLog.slice(-24);
+  if (item.kind === "hit") {
+    beep(880, 0.14);
+    toast(`${item.sender}: ${item.text}`, "ok");
+  } else if (item.kind === "close") {
+    beep(720, 0.07);
+  }
+  renderGuessChat();
+}
+
+function renderGuessChat() {
+  const feed = document.getElementById("guessFeed");
+  if (!feed) return;
+  if (!guessChatLog.length) {
+    feed.innerHTML = `<div class="guess-feed-empty">Sin respuestas aún · ¡Escribe tu intento!</div>`;
+    return;
+  }
+  feed.innerHTML = guessChatLog.map((m) => {
+    const cls = m.kind === "hit" ? "is-hit" : (m.kind === "close" ? "is-close" : "");
+    const tag = m.tag ? `<span class="guess-pill-tag">${escapeHtml(m.tag)}</span>` : "";
+    return `<div class="guess-pill ${cls}">
+      <span class="guess-pill-body"><strong>${escapeHtml(m.sender)}:</strong> ${escapeHtml(m.text)}</span>
+      ${tag}
+    </div>`;
+  }).join("");
+  feed.scrollTop = feed.scrollHeight;
 }
 
 /* ===================== MUSEUM CAPTURE, SUMMARY & FINISH TURN ===================== */
@@ -1621,6 +1858,7 @@ function setMuseumGalleryFromSync(list) {
 }
 
 function finishTurn(guessed) {
+  if (lanMode && !isMyTurnToDraw()) return;
   if (lanMode && !isLanHost) {
     sendAction("finish_turn", { guessed });
     return;
@@ -1628,7 +1866,7 @@ function finishTurn(guessed) {
   finishTurnHost(guessed);
 }
 
-function finishTurnHost(guessed) {
+function finishTurnHost(guessed, winnerNote) {
   if (!game || game.phase !== "draw") return;
   clearInterval(timerInt);
   timerInt = null;
@@ -1650,7 +1888,7 @@ function finishTurnHost(guessed) {
 
     team.pos = Math.min(game.tiles.length, team.pos + totalGain);
     team.hits++;
-    detail = `${team.name} +${totalGain} ${totalGain === 1 ? "casilla" : "casillas"}`;
+    detail = `${team.name} +${totalGain} ${totalGain === 1 ? "casilla" : "casillas"}` + (winnerNote ? ` · Adivinó ${winnerNote}` : "");
 
     if (game.specialActive === "steal") {
       let victim = null;
@@ -1736,6 +1974,8 @@ function advanceToNextTurn() {
   game.turnSummary = null;
   hostBoardWord = "";
   myLanSecret = null;
+  lastAutoFsKey = "";
+  clearGuessChat();
   clearCanvas(true);
   renderGame();
   syncGameState({ clearDrawHistory: true, clearSecrets: true });
@@ -1916,11 +2156,17 @@ function handleHardwareBack() {
     backFromSetup();
   } else if (id === "scrLobby") {
     if (lanMode && isLanHost) {
-      openConfirmModal("¿Cerrar servidor LAN?", "Todos los invitados serán desconectados de la sala.", "Cerrar sala", () => leaveLobby());
+      const isOnline = typeof netTransport !== "undefined" && netTransport === "online";
+      openConfirmModal(
+        isOnline ? "¿Cerrar sala privada?" : "¿Cerrar servidor LAN?",
+        "Todos los invitados serán desconectados de la sala.",
+        "Cerrar sala",
+        () => leaveLobby()
+      );
     } else {
       leaveLobby();
     }
-  } else if (id === "scrLan") {
+  } else if (id === "scrLan" || id === "scrOnline") {
     showScreen("scrHome");
   } else {
     // Home: double-back to minimize cleanly
@@ -2159,7 +2405,17 @@ function renderImpostor() {
       </div>`;
     }).join("");
 
-    document.getElementById("impFinalImg").src = renderStrokesToDataUrl(impStrokes, 480, 360);
+    const impImgEl = document.getElementById("impFinalImg");
+    const impDataUrl = renderStrokesToDataUrl(impStrokes, 480, 360);
+    if (impImgEl) {
+      if (impDataUrl) {
+        impImgEl.src = impDataUrl;
+        impImgEl.style.display = "block";
+      } else {
+        impImgEl.removeAttribute("src");
+        impImgEl.style.display = "none";
+      }
+    }
 
     const canRestart = imp.mode === "local" || isLanHost;
     document.getElementById("btnImpAgain").style.display = canRestart ? "inline-flex" : "none";

@@ -193,7 +193,7 @@ public class LocalWsServer extends WebSocketServer {
                         safeSend(idx.get(targetId), message);
                     }
                 }
-            } else if ("tick".equals(type) || "museum_item".equals(type)) {
+            } else if ("tick".equals(type) || "museum_item".equals(type) || "chat".equals(type)) {
                 if (!meta.isHost) {
                     return;
                 }

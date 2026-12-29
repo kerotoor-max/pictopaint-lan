@@ -76,9 +76,9 @@
 <!-- ===================== HOME ===================== -->
 <section id="scrHome" class="screen active">
   <div class="home-utility-bar">
-    <span class="utility-tag">100% OFFLINE</span>
+    <span class="utility-tag">LOCAL · LAN · ONLINE</span>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
-      <button type="button" id="btnToggleSound" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="toggleSound()" aria-label="Silenciar sonido" title="Sonido ON">
+      <button type="button" id="btnToggleSound" data-sfx="none" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="toggleSound()" aria-label="Silenciar sonido" title="Sonido ON">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       </button>
       <button type="button" id="btnToggleVib" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="toggleVibration()" aria-label="Desactivar vibración" title="Vibración ON">
@@ -86,6 +86,10 @@
       </button>
       <button type="button" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="openRulesModal()" aria-label="Reglas del juego" title="Cómo jugar">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </button>
+      <button type="button" id="btnOpenSettings" class="btn btn-sm btn-ghost btn-icon utility-btn settings-gear-btn" onclick="openSettingsModal()" aria-label="Ajustes e IA Gemini" title="Ajustes">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.66.08 1.24.47 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span id="homeAiDot" class="ai-status-dot" aria-hidden="true"></span>
       </button>
     </div>
   </div>
@@ -147,11 +151,11 @@
         <path d="M4 8.5C38 2.5 104 2.5 144 7.5" stroke="url(#hmStrokeGrad)" stroke-width="5" stroke-linecap="round"/>
       </svg>
     </div>
-    <p class="hero-tagline">Dibuja, sabotea y descubre al impostor en el mismo cuarto, sin internet.</p>
+    <p class="hero-tagline">Dibuja, sabotea y descubre al impostor en el mismo cuarto o a distancia.</p>
   </div>
 
   <div class="home-actions">
-    <button type="button" class="action-tile primary tile-rise" style="animation-delay:0.05s" onclick="openLanMenu()">
+    <button type="button" class="action-tile primary tile-rise" style="animation-delay:0.04s" onclick="openLanMenu()">
       <div class="action-icon coral">
         <svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
       </div>
@@ -162,7 +166,18 @@
       <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
 
-    <button type="button" class="action-tile tile-rise" style="animation-delay:0.11s" onclick="openSetup('local')">
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.09s" onclick="openOnlineMenu()">
+      <div class="action-icon emerald">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>
+      </div>
+      <div class="action-body">
+        <div class="action-title">Sala Online (Privada)</div>
+        <div class="action-sub">Juega a distancia con código secreto</div>
+      </div>
+      <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.14s" onclick="openSetup('local')">
       <div class="action-icon cyan">
         <svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
       </div>
@@ -173,7 +188,7 @@
       <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
 
-    <button type="button" class="action-tile tile-rise" style="animation-delay:0.17s" onclick="openWordsModal()">
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.19s" onclick="openWordsModal()">
       <div class="action-icon amber">
         <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       </div>
@@ -185,7 +200,7 @@
     </button>
   </div>
 
-  <div class="home-modes-strip tile-rise" style="animation-delay:0.22s" aria-label="Modos de juego incluidos">
+  <div class="home-modes-strip tile-rise" style="animation-delay:0.24s" aria-label="Modos de juego incluidos">
     <span class="home-modes-label">5 modos incluidos</span>
     <div class="home-modes-pills">
       <span class="mini-mode-pill cyan">Clásico</span>
@@ -198,8 +213,9 @@
 
   <div class="home-footer-stack">
     <div class="version-bar">
-      <span id="appVersionBadge" class="badge neutral">v1.2.1</span>
+      <span id="appVersionBadge" class="badge neutral">v1.3.0</span>
       <button type="button" id="btnCheckUpdate" class="btn btn-sm btn-ghost" style="display:none" onclick="openUpdateModal()">Buscar actualización</button>
+      <button type="button" id="btnInstallApkWeb" class="btn btn-sm btn-primary" style="display:none" onclick="downloadApkFromWeb()">Instalar APK</button>
     </div>
     <div class="powered-footer">powered by tskt</div>
   </div>
@@ -240,7 +256,42 @@
   <div class="powered-footer">powered by tskt</div>
 </section>
 
-<!-- ===================== LAN LOBBY ===================== -->
+<!-- ===================== ONLINE PRIVATE ROOM MENU ===================== -->
+<section id="scrOnline" class="screen">
+  <div class="row between">
+    <button type="button" class="btn btn-sm btn-ghost" onclick="showScreen('scrHome')">← Volver</button>
+    <h2>Sala Online</h2>
+    <span class="badge ok">Privada</span>
+  </div>
+
+  <div class="card col">
+    <span class="micro-label">Identidad</span>
+    <h3>Tu nombre en la sala</h3>
+    <input type="text" id="onlinePlayerName" maxlength="22" placeholder="Ej. Carlos, María...">
+  </div>
+
+  <div class="card col">
+    <span class="micro-label">Anfitrión</span>
+    <h3>Crear sala privada</h3>
+    <p class="subtitle">Genera un código corto (ej. K7M-4P2) y compártelo solo con tus amigos. Sin cuentas ni registro.</p>
+    <button type="button" class="btn btn-success btn-block" onclick="startOnlineHost()">Crear Sala Privada</button>
+  </div>
+
+  <div class="card col">
+    <span class="micro-label">Invitado</span>
+    <h3>Unirse con código</h3>
+    <p class="subtitle">Escribe el código que te compartió el anfitrión:</p>
+    <input type="text" id="joinOnlineCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. K7M-4P2" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter'){event.preventDefault();joinOnlineRoom(false);}">
+    <div class="row">
+      <button type="button" class="btn btn-primary" style="flex:1" onclick="joinOnlineRoom(false)">Entrar a Jugar</button>
+      <button type="button" class="btn" style="flex:1" onclick="joinOnlineRoom(true)">Modo TV</button>
+    </div>
+  </div>
+
+  <div class="powered-footer">powered by tskt</div>
+</section>
+
+<!-- ===================== LAN / ONLINE LOBBY ===================== -->
 <section id="scrLobby" class="screen">
   <div class="row between">
     <button type="button" class="btn btn-sm btn-ghost" onclick="leaveLobby()">← Salir</button>
@@ -258,10 +309,24 @@
 
   <div id="guestConnHelp" class="warn-callout" style="display:none">
     <div>
-      <strong>Tardando en conectar a <span id="guestHelpIp">---</span></strong>
-      <p class="subtitle">Verifica que estés en el mismo Wi-Fi o Hotspot del anfitrión y desactiva datos móviles si bloquean la red local.</p>
+      <strong id="guestHelpTitle">Tardando en conectar a <span id="guestHelpIp">---</span></strong>
+      <p id="guestHelpDesc" class="subtitle">Verifica que estés en el mismo Wi-Fi o Hotspot del anfitrión y desactiva datos móviles si bloquean la red local.</p>
     </div>
-    <button type="button" class="btn btn-sm btn-ink" onclick="editHostIpFromLobby()">Corregir IP</button>
+    <button type="button" id="guestHelpBtn" class="btn btn-sm btn-ink" onclick="editHostIpFromLobby()">Corregir IP</button>
+  </div>
+
+  <div id="lobbyOnlineCodeCard" class="card col center" style="display:none">
+    <div class="row between" style="width:100%">
+      <span class="micro-label">Sala privada</span>
+      <span id="onlineLockBadge" class="badge ok">Abierta</span>
+    </div>
+    <div id="onlineRoomCodeText" class="online-code-display">---</div>
+    <p class="subtitle">Comparte este código solo con quienes quieras invitar.</p>
+    <div class="row center" style="width:100%">
+      <button type="button" class="btn btn-sm btn-primary" style="flex:1" onclick="copyOnlineRoomCode()">Copiar</button>
+      <button type="button" class="btn btn-sm" style="flex:1" onclick="shareOnlineInvite()">Compartir</button>
+      <button type="button" id="btnToggleRoomLock" class="btn btn-sm btn-warning" style="display:none" onclick="toggleOnlineRoomLock()">Bloquear sala</button>
+    </div>
   </div>
 
   <div id="lobbyQrCard" class="card col center" style="display:none">
@@ -285,8 +350,8 @@
     <div id="hostLobbyControls" class="col" style="display:none; margin-top:4px">
       <div class="row between">
         <label for="lobbyTeamCount" style="font-size:0.86rem;font-weight:700;color:var(--ink-soft)">Equipos a usar</label>
-        <select id="lobbyTeamCount" style="width:165px" onchange="autoAssignLobbyTeams()">
-          <option value="2">2 Equipos (o 1v1)</option>
+        <select id="lobbyTeamCount" style="width:175px" onchange="autoAssignLobbyTeams()">
+          <option value="2">2 Equipos / 1v1</option>
           <option value="3">3 Equipos</option>
           <option value="4">4 Equipos</option>
         </select>
@@ -501,9 +566,21 @@
         <p id="phaseDesc" class="subtitle"></p>
 
         <div id="diceArea" class="col center" style="margin:6px 0">
-          <div id="diceBox" class="dice-box">?</div>
+          <div id="diceScene" class="dice-scene">
+            <div id="diceBox" class="dice-box" data-face="?" role="img" aria-label="Dado virtual">
+              <div class="dice-cube">
+                <div class="dice-face face-1"><span class="pip-q">?</span><span class="pip pip-coral" style="grid-area:2/2"></span></div>
+                <div class="dice-face face-2"><span class="pip" style="grid-area:1/3"></span><span class="pip" style="grid-area:3/1"></span></div>
+                <div class="dice-face face-3"><span class="pip" style="grid-area:1/3"></span><span class="pip" style="grid-area:2/2"></span><span class="pip" style="grid-area:3/1"></span></div>
+                <div class="dice-face face-4"><span class="pip" style="grid-area:1/1"></span><span class="pip" style="grid-area:1/3"></span><span class="pip" style="grid-area:3/1"></span><span class="pip" style="grid-area:3/3"></span></div>
+                <div class="dice-face face-5"><span class="pip" style="grid-area:1/1"></span><span class="pip" style="grid-area:1/3"></span><span class="pip" style="grid-area:2/2"></span><span class="pip" style="grid-area:3/1"></span><span class="pip" style="grid-area:3/3"></span></div>
+                <div class="dice-face face-6"><span class="pip" style="grid-area:1/1"></span><span class="pip" style="grid-area:1/3"></span><span class="pip" style="grid-area:2/1"></span><span class="pip" style="grid-area:2/3"></span><span class="pip" style="grid-area:3/1"></span><span class="pip" style="grid-area:3/3"></span></div>
+              </div>
+            </div>
+            <div class="dice-shadow" aria-hidden="true"></div>
+          </div>
           <div id="virtualDiceBtns" class="row center">
-            <button type="button" class="btn btn-ink" onclick="rollVirtualDice()">Lanzar Dado</button>
+            <button type="button" id="btnRollDice" data-sfx="none" class="btn btn-ink" onclick="rollVirtualDice()">Lanzar Dado</button>
           </div>
           <div id="physicalDiceBtns" class="row center" style="display:none">
             <button type="button" class="btn btn-sm" onclick="applyDice(1)">1</button>
@@ -588,9 +665,10 @@
           <p class="subtitle">Al terminar el tiempo o adivinar, marca el resultado abajo.</p>
         </div>
 
-        <!-- Buzzer box for All Play tiles -->
+        <!-- Buzzer box (All Play tiles + 1v1/guesser live buzzer) -->
         <div id="buzzerBox" class="col center" style="display:none; padding:4px 8px">
-          <button type="button" class="buzzer-btn" id="btnBuzzer" onclick="pressBuzzer()">¡LO SÉ! (BUZZER)</button>
+          <span id="buzzerWaitBadge" class="badge purp buzzer-wait-badge" style="display:none">⚡ Casilla TODOS — esperando Buzzer...</span>
+          <button type="button" data-sfx="none" class="buzzer-btn" id="btnBuzzer" onclick="pressBuzzer()">¡LO SÉ! (BUZZER)</button>
           <div id="buzzerResult" class="col center" style="display:none; width:100%">
             <strong id="buzzerWinnerText" style="color:var(--ink)"></strong>
             <div class="row center" id="buzzerJudgeBtns">
@@ -600,7 +678,16 @@
           </div>
         </div>
 
-        <div class="draw-dock">
+        <!-- Quick-Guess Auto-Match Chat (LAN / Online) -->
+        <div id="guessChatBox" class="guess-chat-box" style="display:none">
+          <div id="guessFeed" class="guess-feed" aria-live="polite"></div>
+          <div id="guessInputRow" class="guess-input-row" style="display:none">
+            <input type="text" id="guessInput" maxlength="40" placeholder="Escribe tu respuesta..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGuessChat();}">
+            <button type="button" class="btn btn-sm btn-primary" onclick="submitGuessChat()">Enviar</button>
+          </div>
+        </div>
+
+        <div class="draw-dock" id="drawDock">
           <div class="draw-tools-row" id="drawToolsRow">
             <div class="palette-row" id="colorPalette"></div>
             <div class="tool-btns-row">
@@ -631,8 +718,8 @@
             <button type="button" class="btn btn-sm btn-warning" id="btnWildTime" onclick="useWildcard('time')">+15s</button>
             <button type="button" class="btn btn-sm btn-purple" id="btnSabotageLive" onclick="openSabotageModal()">Sabotear</button>
             <button type="button" class="btn btn-sm" id="btnBlindReveal" style="display:none" onclick="toggleBlindPeek()">Ver dibujo</button>
-            <button type="button" class="btn btn-success" id="btnGuessed" style="flex:1" onclick="finishTurn(true)">Adivinaron</button>
-            <button type="button" class="btn btn-accent" id="btnMissed" style="flex:1" onclick="finishTurn(false)">Fallaron</button>
+            <button type="button" data-sfx="none" class="btn btn-success" id="btnGuessed" style="flex:1" onclick="finishTurn(true)">Adivinaron</button>
+            <button type="button" data-sfx="none" class="btn btn-accent" id="btnMissed" style="flex:1" onclick="finishTurn(false)">Fallaron</button>
           </div>
         </div>
       </div>
@@ -795,34 +882,20 @@
   </div>
 </div>
 
-<!-- ===================== BYOK AI CATEGORY GENERATOR MODAL ===================== -->
+<!-- ===================== GEMINI AI CATEGORY GENERATOR MODAL ===================== -->
 <div id="aiWordsModal" class="modal-backdrop">
   <div class="modal">
     <div class="row between">
       <div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">
         <h3 style="white-space:nowrap">Generador IA</h3>
-        <span class="badge purp">BYOK</span>
+        <span id="aiActiveModelBadge" class="badge purp">gemini-flash-lite-latest</span>
       </div>
-      <button type="button" class="btn btn-sm btn-ghost" style="flex-shrink:0" onclick="closeAiWordsModal()">✕</button>
+      <div class="row" style="gap:4px;flex-wrap:nowrap">
+        <button type="button" class="btn btn-sm btn-ghost" onclick="closeAiWordsModal(); openSettingsModal({ openAi: true });" title="Configurar Gemini" aria-label="Configurar Gemini">Ajustes</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="flex-shrink:0" onclick="closeAiWordsModal()">✕</button>
+      </div>
     </div>
-    <p class="subtitle">Opcional: usa tu propia clave API para crear listas dibujables y guardarlas 100% offline. La clave nunca sale de este teléfono.</p>
-
-    <details id="aiKeyDetails" class="ai-details">
-      <summary>Configurar proveedor y API Key</summary>
-      <div class="col" style="margin-top:8px">
-        <select id="aiProvider" onchange="onAiProviderChange()" style="font-size:0.86rem">
-          <option value="gemini">Google Gemini</option>
-          <option value="openai">OpenAI (ChatGPT)</option>
-          <option value="groq">Groq (Llama)</option>
-          <option value="custom">Endpoint HTTPS</option>
-        </select>
-        <input type="password" id="aiApiKey" autocomplete="off" placeholder="Pega tu API Key personal..." style="font-size:0.86rem">
-        <input type="text" id="aiModel" placeholder="gemini-2.5-flash (predeterminado)" style="font-size:0.86rem">
-        <div id="aiCustomWrap" class="col" style="display:none">
-          <input type="text" id="aiCustomEndpoint" placeholder="Endpoint HTTPS (ej. servidor/v1/chat/completions)" style="font-size:0.86rem">
-        </div>
-      </div>
-    </details>
+    <p class="subtitle">Crea categorías dibujables directamente con tu clave gratuita de Google Gemini y guárdalas 100% offline.</p>
 
     <input type="text" id="aiTopicInput" maxlength="60" placeholder="Tema: Ej. Videojuegos retro, Comida japonesa...">
     <div class="ai-topic-chips">
@@ -831,6 +904,17 @@
       <button type="button" class="preset-btn" onclick="pickAiTopicChip('Fiesta latina')">Fiesta latina</button>
       <button type="button" class="preset-btn" onclick="pickAiTopicChip('Mitología')">Mitología</button>
       <button type="button" class="preset-btn" onclick="pickAiTopicChip('Ciencia y espacio')">Espacio</button>
+    </div>
+
+    <div class="ai-attach-row">
+      <span id="aiAttachmentInfo" class="subtitle" style="font-size:0.78rem;flex:1;min-width:140px">Opcional: foto o PDF (máx. 15 MB)</span>
+      <div class="row" style="gap:5px;flex-wrap:nowrap">
+        <label class="btn btn-sm btn-ghost" style="cursor:pointer">
+          Adjuntar
+          <input type="file" id="aiAttachmentInput" accept="image/*,application/pdf" style="display:none" onchange="onAiAttachmentSelected(event)">
+        </label>
+        <button type="button" id="btnClearAiAttachment" class="btn btn-sm btn-ghost" style="display:none" onclick="clearAiAttachment()">Quitar</button>
+      </div>
     </div>
 
     <div class="row" style="flex-wrap:nowrap">
@@ -846,13 +930,88 @@
       </select>
     </div>
 
-    <button type="button" id="btnGenerateAi" class="btn btn-purple btn-block" onclick="runAiWordGeneration()">✨ Generar categoría con IA</button>
+    <button type="button" id="btnGenerateAi" class="btn btn-purple btn-block" onclick="runAiWordGeneration()">✨ Generar categoría con Gemini</button>
     <div id="aiStatusText" class="badge neutral" style="display:none; white-space:normal; text-align:left; line-height:1.35"></div>
+    <div id="aiTipBox" class="ai-tip-box" style="display:none"></div>
 
     <div id="aiPreviewBox" class="col" style="display:none">
       <input type="text" id="aiCategoryName" maxlength="40" placeholder="Nombre de la categoría...">
       <div id="aiPreviewChips" class="ai-preview-chips"></div>
       <button type="button" id="btnSaveAiCategory" class="btn btn-success btn-block" onclick="saveAiCategoryToBank()">Guardar en Banco Offline (0)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SETTINGS & GUIDED GEMINI BYOK MODAL ===================== -->
+<div id="settingsModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="row between">
+      <h3>Ajustes</h3>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="closeSettingsModal()">✕</button>
+    </div>
+
+    <div class="row">
+      <button type="button" id="btnSettingsSound" data-sfx="none" class="btn btn-sm btn-success" style="flex:1" onclick="toggleSound()">Sonido: ON</button>
+      <button type="button" id="btnSettingsVib" class="btn btn-sm btn-success" style="flex:1" onclick="toggleVibration()">Vibración: ON</button>
+    </div>
+
+    <details id="aiSettingsAccordion" class="ai-settings-accordion">
+      <summary>
+        <span>Inteligencia Artificial (Gemini)</span>
+        <span id="aiSettingsStatusBadge" class="badge neutral">Inactiva</span>
+      </summary>
+      <div class="col" style="margin-top:10px">
+        <details id="aiGuideDetails" class="ai-guide-details">
+          <summary>¿Cómo obtener mi clave gratuita? (Guía en 1 minuto)</summary>
+          <ol class="ai-guide-steps">
+            <li>Abre <strong>Google AI Studio</strong> e inicia sesión con tu cuenta de Google.</li>
+            <li>Pulsa <strong>Create API key</strong>.</li>
+            <li>Copia el código que empieza por <code>AIza...</code>.</li>
+            <li>Regresa aquí, toca <strong>Pegar</strong> y luego <strong>Guardar y probar</strong>.</li>
+          </ol>
+          <button type="button" class="btn btn-sm btn-primary btn-block" onclick="openAiStudioExternal()">Abrir Google AI Studio</button>
+          <p class="ai-privacy-note" style="margin-top:8px">Gratuita para uso personal. Tu clave se guarda <strong>100% en este dispositivo</strong> y Drawdle no tiene servidores propios de IA.</p>
+        </details>
+
+        <div class="col" style="gap:6px">
+          <label for="aiApiKey" class="micro-label">API Key de Google Gemini</label>
+          <div class="ai-key-row">
+            <input type="password" id="aiApiKey" autocomplete="off" spellcheck="false" placeholder="Pega tu clave AIza...">
+            <button type="button" id="btnPasteGeminiKey" class="btn btn-sm btn-primary" onclick="pasteGeminiApiKey()">Pegar</button>
+            <button type="button" id="btnToggleAiKeyVis" class="btn btn-sm btn-ghost" aria-pressed="false" onclick="toggleGeminiKeyVisibility()">Mostrar</button>
+          </div>
+        </div>
+
+        <div class="col" style="gap:6px">
+          <label for="aiModel" class="micro-label">Modelo Gemini (editable)</label>
+          <input type="text" id="aiModel" list="aiModelDatalist" autocomplete="off" spellcheck="false" placeholder="gemini-flash-lite-latest" onchange="selectAiModelPreset(this.value)">
+          <datalist id="aiModelDatalist"></datalist>
+          <div id="aiModelChips" class="ai-model-chips"></div>
+        </div>
+
+        <div class="row">
+          <button type="button" id="btnSaveTestGemini" class="btn btn-sm btn-success" style="flex:1.2" onclick="saveAndTestGeminiKey()">Guardar y probar</button>
+          <button type="button" id="btnDiscoverGeminiModels" class="btn btn-sm" style="flex:1" onclick="discoverGeminiModels()">Buscar modelos</button>
+          <button type="button" id="btnRemoveGeminiKey" class="btn btn-sm btn-accent" style="display:none" onclick="promptRemoveGeminiKey()">Quitar</button>
+        </div>
+
+        <div id="aiConfigStatusBox" class="ai-status-box" role="status"></div>
+      </div>
+    </details>
+
+    <button type="button" class="btn btn-ink btn-block" onclick="closeSettingsModal()">Listo</button>
+  </div>
+</div>
+
+<!-- ===================== PROACTIVE GEMINI GUARD MODAL ===================== -->
+<div id="aiGuardModal" class="modal-backdrop">
+  <div class="modal center">
+    <span class="badge purp">Google Gemini · BYOK</span>
+    <h3>Conecta tu clave gratuita</h3>
+    <p class="subtitle">Para generar listas con IA necesitas conectar tu propia clave gratuita de Google AI Studio. Se guarda 100% en tu dispositivo y toma menos de 1 minuto.</p>
+    <div class="row" style="width:100%">
+      <button type="button" class="btn btn-ghost" style="flex:1" onclick="closeAiGuardModal()">Ahora no</button>
+      <button type="button" class="btn btn-primary" style="flex:1.3" onclick="openAiGuideFromGuard()">Ir a la guía</button>
     </div>
   </div>
 </div>

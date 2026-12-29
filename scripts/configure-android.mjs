@@ -150,6 +150,7 @@ fs.writeFileSync(
         <domain includeSubdomains="true">googleapis.com</domain>
         <domain includeSubdomains="true">openai.com</domain>
         <domain includeSubdomains="true">groq.com</domain>
+        <domain includeSubdomains="true">tskt.online</domain>
     </domain-config>
 </network-security-config>
 `,
@@ -332,7 +333,7 @@ if (writeUpdateJsonPath) {
     versionCode,
     buildNumber: runNumber,
     apkName: "Drawdle.apk",
-    notes: process.env.DRAW_RELEASE_NOTES || `Drawdle v${versionName} (build ${runNumber}) — Constructor local de jugadores, packs + IA, Modo TV panorámico, animaciones y soporte Play Store.`
+    notes: process.env.DRAW_RELEASE_NOTES || `Drawdle v${versionName} (build ${runNumber}) — Salas Online Privadas (drawdle.tskt.online), Chat Rápido con Auto-Acierto, modo LAN y Local 100% offline.`
   };
   fs.writeFileSync(writeUpdateJsonPath, JSON.stringify(manifestObj, null, 2) + "\n", "utf8");
   console.log(`Wrote update manifest to ${writeUpdateJsonPath}: v${versionName} (code ${versionCode})`);

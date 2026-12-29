@@ -3,6 +3,8 @@
 const SESSION_ID_KEY = "drawdle_client_id";
 const SESSION_LAN_KEY = "drawdle_lan_session";
 const LAST_IP_KEY = "pp_last_host_ip";
+const ONLINE_RELAY_HOST = "drawdle.tskt.online";
+const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function getOrCreateClientId() {
   try {
@@ -20,9 +22,11 @@ function getOrCreateClientId() {
 const myClientId = getOrCreateClientId();
 let ws = null;
 let lanMode = false;
+let netTransport = "lan"; // "lan" | "online"
 let isLanHost = false;
 let isTvMode = false;
 let lanRoom = "SALA";
+let onlineRoomLocked = false;
 let lanHostIp = "";
 let lanWsPort = 8081;
 let lanStatus = "idle"; // "idle" | "connecting" | "connected" | "reconnecting" | "disconnected"
@@ -42,6 +46,32 @@ const getPlugin = () =>
   window.Capacitor.Plugins &&
   window.Capacitor.Plugins.PictopaintServer;
 
+function normalizeRoomCode(raw) {
+  return String(raw || "").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 12);
+}
+
+function formatRoomCode(code) {
+  const clean = normalizeRoomCode(code);
+  if (clean.length === 6) return `${clean.slice(0, 3)}-${clean.slice(3)}`;
+  return clean;
+}
+
+function generatePrivateRoomCode() {
+  let code = "";
+  if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(6);
+    window.crypto.getRandomValues(bytes);
+    for (let i = 0; i < 6; i++) {
+      code += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length];
+    }
+  } else {
+    for (let i = 0; i < 6; i++) {
+      code += ROOM_CODE_ALPHABET[Math.floor(Math.random() * ROOM_CODE_ALPHABET.length)];
+    }
+  }
+  return code;
+}
+
 function sanitizeHostIp(raw) {
   let s = String(raw || "").trim();
   if (!s) return "";
@@ -55,10 +85,14 @@ function sanitizeHostIp(raw) {
 }
 
 function getMyName() {
-  const inp = document.getElementById("myPlayerName");
-  const typed = inp && inp.value.trim();
+  const onlineScr = document.getElementById("scrOnline");
+  const useOnlineInput = netTransport === "online" || (onlineScr && onlineScr.classList.contains("active"));
+  const primary = document.getElementById(useOnlineInput ? "onlinePlayerName" : "myPlayerName");
+  const secondary = document.getElementById(useOnlineInput ? "myPlayerName" : "onlinePlayerName");
+  const typed = primary && primary.value.trim();
   if (typed) {
     const clean = typed.slice(0, 22);
+    if (secondary) secondary.value = clean;
     try { localStorage.setItem("pp_name", clean); } catch (_) {}
     return clean;
   }
@@ -75,6 +109,7 @@ function saveGuestSession() {
     sessionStorage.setItem(
       SESSION_LAN_KEY,
       JSON.stringify({
+        transport: netTransport,
         hostIp: lanHostIp,
         wsPort: lanWsPort,
         room: lanRoom,
@@ -152,6 +187,185 @@ function openLanMenu() {
   }
 }
 
+function openOnlineMenu() {
+  showScreen("scrOnline");
+  try {
+    const saved = localStorage.getItem("pp_name");
+    const inp = document.getElementById("onlinePlayerName");
+    if (saved && inp) inp.value = saved;
+  } catch (_) {}
+}
+
+function updateOnlineCodeCard() {
+  const card = document.getElementById("lobbyOnlineCodeCard");
+  if (!card) return;
+  const show = lanMode && netTransport === "online";
+  card.style.display = show ? "flex" : "none";
+  if (!show) return;
+
+  const codeEl = document.getElementById("onlineRoomCodeText");
+  if (codeEl) codeEl.textContent = formatRoomCode(lanRoom);
+
+  const lockBadge = document.getElementById("onlineLockBadge");
+  if (lockBadge) {
+    lockBadge.textContent = onlineRoomLocked ? "Bloqueada" : "Abierta";
+    lockBadge.className = onlineRoomLocked ? "badge warn" : "badge ok";
+  }
+
+  const lockBtn = document.getElementById("btnToggleRoomLock");
+  if (lockBtn) {
+    lockBtn.style.display = isLanHost ? "inline-flex" : "none";
+    lockBtn.textContent = onlineRoomLocked ? "Desbloquear" : "Bloquear sala";
+  }
+}
+
+function toggleOnlineRoomLock() {
+  if (!lanMode || netTransport !== "online" || !isLanHost) return;
+  onlineRoomLocked = !onlineRoomLocked;
+  sendWs({ type: "room_control", room: lanRoom, locked: onlineRoomLocked });
+  updateOnlineCodeCard();
+  toast(onlineRoomLocked ? "Sala bloqueada para nuevos invitados" : "Sala abierta nuevamente", onlineRoomLocked ? "warn" : "ok");
+}
+
+function copyTextFallback(text, doneMsg) {
+  const onDone = () => toast(doneMsg, "ok");
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(text).then(onDone).catch(() => legacyCopy());
+  } else {
+    legacyCopy();
+  }
+  function legacyCopy() {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      onDone();
+    } catch (_) {
+      toast("No se pudo copiar el código", "warn");
+    }
+  }
+}
+
+function copyOnlineRoomCode() {
+  if (!lanRoom) return;
+  copyTextFallback(formatRoomCode(lanRoom), `Código copiado: ${formatRoomCode(lanRoom)}`);
+}
+
+async function shareOnlineInvite() {
+  if (!lanRoom) return;
+  const formatted = formatRoomCode(lanRoom);
+  const inviteUrl = `https://${ONLINE_RELAY_HOST}/?code=${encodeURIComponent(lanRoom)}`;
+  const shareText = `¡Únete a mi sala privada de Drawdle! Código: ${formatted}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Drawdle · Sala Privada", text: shareText, url: inviteUrl });
+      return;
+    } catch (_) {}
+  }
+  copyTextFallback(`${shareText}\n${inviteUrl}`, "Enlace e invitación copiados");
+}
+
+function setGuestHelpCopy(isOnline) {
+  const titleEl = document.getElementById("guestHelpTitle");
+  const descEl = document.getElementById("guestHelpDesc");
+  const btnEl = document.getElementById("guestHelpBtn");
+  if (titleEl) {
+    titleEl.innerHTML = isOnline
+      ? `Tardando en conectar a la sala <span id="guestHelpIp">${escapeHtml(formatRoomCode(lanRoom))}</span>`
+      : `Tardando en conectar a <span id="guestHelpIp">${escapeHtml(lanHostIp || "---")}</span>`;
+  }
+  if (descEl) {
+    descEl.textContent = isOnline
+      ? "Verifica tu conexión a internet y confirma que el anfitrión tenga la sala abierta."
+      : "Verifica que estés en el mismo Wi-Fi o Hotspot del anfitrión y desactiva datos móviles si bloquean la red local.";
+  }
+  if (btnEl) {
+    btnEl.textContent = isOnline ? "Cambiar código" : "Corregir IP";
+  }
+}
+
+async function startOnlineHost() {
+  clearGuestSession();
+  intentionalDisconnect = false;
+  netTransport = "online";
+  isLanHost = true;
+  isTvMode = false;
+  lanMode = true;
+  lanRoom = generatePrivateRoomCode();
+  onlineRoomLocked = false;
+  lanHostIp = "";
+  myLanSecret = null;
+
+  lobbyPlayers = [{
+    id: myClientId,
+    name: getMyName(),
+    team: 0,
+    host: true,
+    online: true
+  }];
+
+  document.getElementById("lobbyQrCard").style.display = "none";
+  document.getElementById("hostLobbyControls").style.display = "flex";
+  document.getElementById("guestLobbyWait").style.display = "none";
+  document.getElementById("guestConnHelp").style.display = "none";
+  updateOnlineCodeCard();
+
+  connectWs("", 0);
+  renderLobby();
+  showScreen("scrLobby");
+  toast(`Sala privada creada: ${formatRoomCode(lanRoom)}`, "ok");
+}
+
+function joinOnlineRoom(tv) {
+  const inp = document.getElementById("joinOnlineCode");
+  const code = normalizeRoomCode(inp ? inp.value : "");
+  if (code.length < 4) {
+    toast("Escribe un código de sala válido (ej. K7M-4P2)", "warn");
+    return;
+  }
+  if (inp) inp.value = formatRoomCode(code);
+
+  intentionalDisconnect = false;
+  netTransport = "online";
+  isLanHost = false;
+  isTvMode = !!tv;
+  lanMode = true;
+  lanRoom = code;
+  onlineRoomLocked = false;
+  lanHostIp = "";
+  myLanSecret = null;
+
+  const myName = getMyName();
+  saveGuestSession();
+
+  document.getElementById("lobbyQrCard").style.display = "none";
+  document.getElementById("hostLobbyControls").style.display = "none";
+  document.getElementById("guestConnHelp").style.display = "none";
+  document.getElementById("guestLobbyWait").style.display = "block";
+  document.getElementById("guestLobbyWait").textContent = tv
+    ? "Modo TV conectado. Esperando a que el anfitrión inicie la partida..."
+    : "Esperando a que el anfitrión elija el modo e inicie la partida...";
+  updateOnlineCodeCard();
+
+  clearTimeout(initialConnectTimer);
+  initialConnectTimer = setTimeout(() => {
+    if (lanMode && !isLanHost && lanStatus !== "connected") {
+      setGuestHelpCopy(true);
+      const help = document.getElementById("guestConnHelp");
+      if (help) help.style.display = "flex";
+    }
+  }, 7000);
+
+  connectWs("", 0);
+  showScreen("scrLobby");
+  toast(tv ? `Modo TV entrando a ${formatRoomCode(code)}...` : `Entrando como ${myName}...`);
+}
+
 function updateHostQrCard(info) {
   const noWifi = document.getElementById("noWifiWarning");
   const isLoopback = !info || !info.ip || info.ip === "127.0.0.1";
@@ -190,6 +404,9 @@ async function startLanHost() {
     const info = await plugin.startServer();
     clearGuestSession();
     intentionalDisconnect = false;
+    netTransport = "lan";
+    lanRoom = "SALA";
+    onlineRoomLocked = false;
     isLanHost = true;
     isTvMode = false;
     lanMode = true;
@@ -209,6 +426,7 @@ async function startLanHost() {
     document.getElementById("hostLobbyControls").style.display = "flex";
     document.getElementById("guestLobbyWait").style.display = "none";
     document.getElementById("guestConnHelp").style.display = "none";
+    updateOnlineCodeCard();
     updateHostQrCard(info);
 
     connectWs(lanHostIp, lanWsPort);
@@ -231,6 +449,9 @@ function joinLanRoom(tv) {
   try { localStorage.setItem(LAST_IP_KEY, ip); } catch (_) {}
 
   intentionalDisconnect = false;
+  netTransport = "lan";
+  lanRoom = "SALA";
+  onlineRoomLocked = false;
   isLanHost = false;
   isTvMode = !!tv;
   lanMode = true;
@@ -248,13 +469,13 @@ function joinLanRoom(tv) {
   document.getElementById("guestLobbyWait").textContent = tv
     ? "Modo TV conectado. Esperando a que el anfitrión inicie la partida..."
     : "Esperando a que el anfitrión elija el modo e inicie la partida...";
+  updateOnlineCodeCard();
 
   clearTimeout(initialConnectTimer);
   initialConnectTimer = setTimeout(() => {
     if (lanMode && !isLanHost && lanStatus !== "connected") {
+      setGuestHelpCopy(false);
       const help = document.getElementById("guestConnHelp");
-      const ipTxt = document.getElementById("guestHelpIp");
-      if (ipTxt) ipTxt.textContent = lanHostIp;
       if (help) help.style.display = "flex";
     }
   }, 7000);
@@ -265,8 +486,10 @@ function joinLanRoom(tv) {
 }
 
 async function editHostIpFromLobby() {
+  const wasOnline = netTransport === "online";
   await teardownLan();
-  openLanMenu();
+  if (wasOnline) openOnlineMenu();
+  else openLanMenu();
 }
 
 function restoreLanSessionIfPresent() {
@@ -275,25 +498,33 @@ function restoreLanSessionIfPresent() {
     const raw = sessionStorage.getItem(SESSION_LAN_KEY);
     if (raw) saved = JSON.parse(raw);
   } catch (_) {}
-  if (!saved || !saved.hostIp) return false;
+  if (!saved) return false;
+
+  const isOnline = saved.transport === "online" && Boolean(saved.room);
+  if (!isOnline && !saved.hostIp) return false;
 
   intentionalDisconnect = false;
+  netTransport = isOnline ? "online" : "lan";
   isLanHost = false;
   isTvMode = !!saved.isTv;
   lanMode = true;
-  lanHostIp = sanitizeHostIp(saved.hostIp) || saved.hostIp;
+  lanHostIp = isOnline ? "" : (sanitizeHostIp(saved.hostIp) || saved.hostIp);
   lanWsPort = saved.wsPort || 8081;
-  lanRoom = saved.room || "SALA";
+  lanRoom = isOnline ? normalizeRoomCode(saved.room) : (saved.room || "SALA");
+  onlineRoomLocked = false;
   myLanSecret = null;
   if (saved.name) {
     const inp = document.getElementById("myPlayerName");
+    const onlineInp = document.getElementById("onlinePlayerName");
     if (inp) inp.value = saved.name;
+    if (onlineInp) onlineInp.value = saved.name;
     try { localStorage.setItem("pp_name", saved.name); } catch (_) {}
   }
 
   document.getElementById("lobbyQrCard").style.display = "none";
   document.getElementById("hostLobbyControls").style.display = "none";
   document.getElementById("guestLobbyWait").style.display = "block";
+  updateOnlineCodeCard();
   setConnStatus("reconnecting", "Reconectando...");
   showScreen("scrLobby");
   connectWs(lanHostIp, lanWsPort);
@@ -371,6 +602,11 @@ function broadcastMuseumItem(item) {
   sendWs({ type: "museum_item", room: lanRoom, item });
 }
 
+function broadcastChat(item) {
+  if (!lanMode || !isLanHost || !item) return;
+  sendWs({ type: "chat", room: lanRoom, item });
+}
+
 function getCurrentActiveDrawerId() {
   if (typeof imp !== "undefined" && imp && imp.phase === "draw") {
     const cur = imp.players[imp.turnIdx];
@@ -439,7 +675,11 @@ function connectWs(ip, port) {
   setConnStatus(reconnectAttempts > 0 ? "reconnecting" : "connecting");
 
   try {
-    const socket = new WebSocket(`ws://${ip}:${port}`);
+    const wsUrl = netTransport === "online"
+      ? ((typeof window.__DRAW_ONLINE_WS_URL === "function" && window.__DRAW_ONLINE_WS_URL(lanRoom))
+          || `wss://${ONLINE_RELAY_HOST}/ws?room=${encodeURIComponent(lanRoom)}`)
+      : `ws://${ip}:${port}`;
+    const socket = new WebSocket(wsUrl);
     ws = socket;
 
     socket.onopen = () => {
@@ -504,6 +744,32 @@ function handleWsMessage(msg) {
   if (!msg || !msg.type) return;
 
   if (msg.type === "pong") return;
+
+  if (msg.type === "room_error") {
+    const errText = msg.message || "No se pudo entrar a la sala";
+    const wasOnline = netTransport === "online";
+    toast(errText, "err");
+    teardownLan().then(() => {
+      if (wasOnline) openOnlineMenu();
+      else openLanMenu();
+    });
+    return;
+  }
+
+  if (msg.type === "room_meta") {
+    if (typeof msg.locked === "boolean") {
+      onlineRoomLocked = msg.locked;
+      updateOnlineCodeCard();
+    }
+    return;
+  }
+
+  if (msg.type === "chat") {
+    if (!isLanHost && msg.item && typeof onGuessChatMessage === "function") {
+      onGuessChatMessage(msg.item);
+    }
+    return;
+  }
 
   if (msg.type === "secret" && msg.payload) {
     if (!isLanHost) {
@@ -951,10 +1217,15 @@ async function teardownLan() {
   clearGuestSession();
   myLanSecret = null;
   if (typeof stopAllGameTimers === "function") stopAllGameTimers();
+  if (typeof clearGuessChat === "function") clearGuessChat();
+  if (typeof lastAutoFsKey !== "undefined") lastAutoFsKey = "";
 
-  if (isLanHost) {
+  if (isLanHost && netTransport === "lan") {
     const pl = getPlugin();
     if (pl) await pl.stopServer().catch(() => {});
+  }
+  if (isLanHost && netTransport === "online") {
+    sendWs({ type: "room_control", room: lanRoom, close: true });
   }
   if (ws) {
     const old = ws;
@@ -963,9 +1234,13 @@ async function teardownLan() {
     try { old.close(1000, "leave"); } catch (_) {}
   }
   lanMode = false;
+  netTransport = "lan";
+  lanRoom = "SALA";
+  onlineRoomLocked = false;
   isLanHost = false;
   isTvMode = false;
   lobbyPlayers = [];
+  updateOnlineCodeCard();
   syncTvBodyClass();
   setConnStatus("idle");
 }

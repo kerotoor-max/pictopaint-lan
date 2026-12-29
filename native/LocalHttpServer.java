@@ -4,6 +4,8 @@ import android.content.Context;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
@@ -36,6 +38,13 @@ public class LocalHttpServer extends NanoHTTPD {
             return newFixedLengthResponse(Response.Status.FORBIDDEN, MIME_PLAINTEXT, "Forbidden");
         }
 
+        if ("drawdle.apk".equals(relPath)) {
+            if (!BuildConfig.ALLOW_SELF_UPDATE) {
+                return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not found");
+            }
+            return serveSelfApk(session);
+        }
+
         if ("favicon.ico".equals(relPath)) {
             byte[] icoBytes = readAsset(ASSET_ROOT + "favicon.ico");
             if (icoBytes != null) {
@@ -58,6 +67,30 @@ public class LocalHttpServer extends NanoHTTPD {
         }
 
         return buildOkResponse(getMimeType(relPath), data);
+    }
+
+    private Response serveSelfApk(IHTTPSession session) {
+        try {
+            File apkFile = new File(ctx.getApplicationInfo().sourceDir);
+            if (!apkFile.exists() || !apkFile.canRead()) {
+                return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "APK unavailable");
+            }
+            long len = apkFile.length();
+            String mime = "application/vnd.android.package-archive";
+            if (Method.HEAD.equals(session.getMethod())) {
+                Response res = newFixedLengthResponse(Response.Status.OK, mime, "");
+                res.addHeader("Content-Length", String.valueOf(len));
+                res.addHeader("Cache-Control", "no-store");
+                return res;
+            }
+            FileInputStream fis = new FileInputStream(apkFile);
+            Response res = newFixedLengthResponse(Response.Status.OK, mime, fis, len);
+            res.addHeader("Content-Disposition", "attachment; filename=\"Drawdle.apk\"");
+            res.addHeader("Cache-Control", "no-store");
+            return res;
+        } catch (Exception e) {
+            return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "Error serving APK");
+        }
     }
 
     private Response buildOkResponse(String mime, byte[] data) {
