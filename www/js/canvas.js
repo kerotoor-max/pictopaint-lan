@@ -443,6 +443,7 @@ if (drawCanvas) {
         return;
       }
     }
+    if (typeof hideHoldWordPeek === "function") hideHoldWordPeek();
     try { drawCanvas.setPointerCapture(e.pointerId); } catch (_) {}
     if (typeof ensureAudio === "function") ensureAudio();
 
