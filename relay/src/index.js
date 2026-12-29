@@ -721,7 +721,7 @@ export default {
 
     if (url.pathname === "/health") {
       return new Response(
-        JSON.stringify({ ok: true, service: "drawdle-relay", version: "1.3.0" }),
+        JSON.stringify({ ok: true, service: "drawdle-relay", version: "1.3.2" }),
         {
           status: 200,
           headers: {
@@ -750,6 +750,10 @@ export default {
       const id = env.DRAWDLE_ROOM.idFromName(room);
       const stub = env.DRAWDLE_ROOM.get(id);
       return stub.fetch(request);
+    }
+
+    if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
+      return env.ASSETS.fetch(request);
     }
 
     if (url.pathname === "/" || url.pathname === "/index.html") {

@@ -619,7 +619,7 @@ function handleClientAction(msg) {
   } else if (action === "buzzer_press" && game.phase === "draw") {
     if (senderTeamIdx >= 0 && !isActiveDrawer && isTeamEligibleToGuess(senderTeamIdx)) {
       const member = lobbyPlayers.find((x) => x.id === clientId);
-      handleBuzzerHost(senderTeamIdx, member ? member.name : "Jugador");
+      handleBuzzerHost(senderTeamIdx, member ? member.name : "Jugador", clientId);
     }
   } else if (action === "buzzer_resolve" && game.phase === "draw" && isActiveDrawer) {
     resolveBuzzerHost(!!p.correct);
@@ -799,12 +799,19 @@ function startBoardGame() {
   const isIndividual = explicitIndividual || (selectedGameMode !== "relay" && teams.length >= 2 && teams.every((t) => t.members.length === 1));
   const tileCount = parseInt(document.getElementById("cfgTiles").value, 10);
   const baseTime = parseInt(document.getElementById("cfgTime").value, 10);
+  const flexEl = document.getElementById("cfgGuessFlex");
+  const guessFlex = (flexEl && flexEl.value === "strict") ? "strict" : "flexible";
+  const buzEl = document.getElementById("cfgBuzzerSec");
+  const rawBuz = parseInt(buzEl ? buzEl.value : "8", 10);
+  const buzzerAnswerSec = (rawBuz === 5 || rawBuz === 8 || rawBuz === 12) ? rawBuz : 8;
 
   game = {
     matchId: "brd_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
     mode: setupMode,
     variant: selectedGameMode,
     isIndividual,
+    guessFlex,
+    buzzerAnswerSec,
     teams,
     tiles: buildTiles(tileCount),
     diceType: document.getElementById("cfgDice").value,
@@ -986,6 +993,10 @@ function applyRemoteTick(msg) {
   if (msg.buzzerLockoutSec && typeof msg.buzzerLockoutSec === "object") {
     game.buzzerLockoutSec = msg.buzzerLockoutSec;
   }
+  if (typeof msg.buzzerTimeLeft === "number" && game.buzzer) {
+    game.buzzer.timeLeft = Math.max(0, msg.buzzerTimeLeft);
+    if (game.buzzer.timeLeft <= 3 && game.buzzer.timeLeft > 0) playTickCue();
+  }
   updateTimerBadges();
 }
 
@@ -1034,14 +1045,29 @@ function updateTimerBadges() {
     }
   }
 
-  // Dynamic buzzer lockout button countdown (zero clock skew!)
+  if (game.phase === "draw" && game.buzzer) {
+    const maxSec = Math.max(1, Number(game.buzzer.maxSec) || Number(game.buzzerAnswerSec) || 8);
+    const left = Math.max(0, Number(game.buzzer.timeLeft ?? maxSec));
+    const badgeEl = document.getElementById("buzzerCountdownBadge");
+    if (badgeEl) {
+      badgeEl.textContent = `${left}s`;
+      badgeEl.className = left <= 3 ? "badge err" : "badge warn";
+    }
+    const fillEl = document.getElementById("buzzerProgressFill");
+    if (fillEl) {
+      fillEl.style.width = `${Math.max(0, Math.min(100, Math.round((left / maxSec) * 100)))}%`;
+      fillEl.classList.toggle("is-urgent", left <= 3);
+    }
+  }
+
+  // Dynamic ¡Yo la sé! lockout button countdown (zero clock skew!)
   if (game.phase === "draw" && !game.buzzer && canMyClientBuzzNow()) {
     const btnBuzz = document.getElementById("btnBuzzer");
     const myTeam = Math.max(0, getMyTeamIdx());
     const lockSec = (game.buzzerLockoutSec && game.buzzerLockoutSec[myTeam]) || 0;
     if (btnBuzz) {
       btnBuzz.disabled = lockSec > 0;
-      btnBuzz.textContent = lockSec > 0 ? `Bloqueado (${lockSec}s)` : "¡LO SÉ! (BUZZER)";
+      btnBuzz.textContent = lockSec > 0 ? `Bloqueado (${lockSec}s)` : "¡Yo la sé!";
     }
   }
 }
@@ -1185,6 +1211,9 @@ function renderGame() {
 
   // Toggle panels
   const isDraw = game.phase === "draw";
+  if (!isDraw || !canDraw || holdWordLastRev !== (game.wordRevision || 0)) {
+    hideHoldWordPeek();
+  }
   document.getElementById("turnPanel").style.display = (isDraw || game.phase === "summary") ? "none" : "flex";
   document.getElementById("drawStage").style.display = isDraw ? "flex" : "none";
   document.getElementById("diceArea").style.display = game.phase === "dice" ? "flex" : "none";
@@ -1314,8 +1343,13 @@ function renderGame() {
 
     const showTools = showCanvas && canDraw;
     document.getElementById("drawToolsRow").style.display = showTools ? "flex" : "none";
-    document.getElementById("holdWordBtn").style.display = canDraw ? "inline-flex" : "none";
-    document.getElementById("holdWordBtn").textContent = "Ver palabra";
+    const holdBtn = document.getElementById("holdWordBtn");
+    if (holdBtn) {
+      holdBtn.style.display = canDraw ? "inline-flex" : "none";
+      holdBtn.textContent = holdWordVisible
+        ? (holdWordPinnedByTap ? "Ocultar" : "Viendo...")
+        : "Ver palabra";
+    }
     document.getElementById("btnDrawFs").style.display = showCanvas ? "inline-flex" : "none";
     syncFsButtonLabel();
 
@@ -1384,19 +1418,51 @@ function renderGame() {
     if (game.buzzer) {
       btnBuzz.style.display = "none";
       document.getElementById("buzzerResult").style.display = "flex";
+      const tmName = game.teams[game.buzzer.teamIdx]?.name || "";
+      const labelTeam = (!game.isIndividual && tmName && tmName !== game.buzzer.playerName) ? ` (${tmName})` : "";
       document.getElementById("buzzerWinnerText").textContent =
-        `${game.buzzer.playerName} (${game.teams[game.buzzer.teamIdx]?.name || "Equipo"}) tocó primero`;
+        `${game.buzzer.playerName}${labelTeam} tocó ¡Yo la sé!`;
       document.getElementById("buzzerJudgeBtns").style.display = canJudge ? "flex" : "none";
+
+      const isMyClaim = lanMode && !isTvMode && Boolean(game.buzzer.clientId) && game.buzzer.clientId === myClientId;
+      const ansRow = document.getElementById("buzzerAnswerRow");
+      const otherWait = document.getElementById("buzzerOtherWait");
+      if (ansRow) {
+        ansRow.style.display = isMyClaim ? "flex" : "none";
+        if (isMyClaim) {
+          const buzzKey = `${game.buzzer.clientId}_${game.buzzer.claimId || game.buzzer.maxSec || 8}`;
+          if (lastFocusedBuzzerKey !== buzzKey) {
+            lastFocusedBuzzerKey = buzzKey;
+            const inp = document.getElementById("buzzerAnswerInput");
+            if (inp) {
+              inp.value = "";
+              setTimeout(() => { try { inp.focus(); } catch (_) {} }, 60);
+            }
+          }
+        }
+      }
+      if (otherWait) {
+        const showWait = !isMyClaim && !canJudge;
+        otherWait.style.display = showWait ? "block" : "none";
+        if (showWait) {
+          otherWait.textContent = `Esperando respuesta de ${game.buzzer.playerName}...`;
+        }
+      }
     } else {
+      lastFocusedBuzzerKey = "";
       btnBuzz.style.display = canBuzzNow ? "block" : "none";
       document.getElementById("buzzerResult").style.display = "none";
+      const ansRow = document.getElementById("buzzerAnswerRow");
+      if (ansRow) ansRow.style.display = "none";
+      const otherWait = document.getElementById("buzzerOtherWait");
+      if (otherWait) otherWait.style.display = "none";
     }
 
     const guessBox = document.getElementById("guessChatBox");
     if (guessBox) {
       guessBox.style.display = lanMode ? "flex" : "none";
       const inputRow = document.getElementById("guessInputRow");
-      if (inputRow) inputRow.style.display = canMyClientGuessNow() ? "flex" : "none";
+      if (inputRow) inputRow.style.display = (!game.buzzer && canMyClientGuessNow()) ? "flex" : "none";
       if (lanMode) renderGuessChat();
     }
 
@@ -1579,7 +1645,7 @@ function useWildcardHost(type) {
   if (type === "swap") {
     if (game.phase !== "ready" && game.phase !== "draw") return;
     if (game.phase === "draw" && game.buzzer) {
-      toast("Resuelve el buzzer antes de saltar la palabra", "warn");
+      toast("Espera a que respondan antes de saltar la palabra", "warn");
       return;
     }
     team.wildcards.swap = false;
@@ -1596,6 +1662,7 @@ function useWildcardHost(type) {
       forceFinishActiveStroke();
       clearCanvas(false);
       clearGuessChat();
+      hideHoldWordPeek();
       if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
       game.strokesUsed = 0;
       game.turnStartTime = game.timeLeft;
@@ -1612,7 +1679,7 @@ function useWildcardHost(type) {
       renderGame();
       if (isMyTurnToDraw()) {
         lastAnnouncedBoardSecret = hostBoardWord;
-        toast(lanMode ? `Nueva palabra: ${hostBoardWord}` : "Palabra cambiada · Mantén 'Ver palabra'", "ok");
+        toast(lanMode ? `Nueva palabra: ${hostBoardWord}` : "Palabra cambiada · Toca 'Ver palabra'", "ok");
         flashHoldWordHint();
       }
       return;
@@ -1708,11 +1775,91 @@ function syncFsButtonLabel() {
   btn.textContent = document.body.classList.contains("mobile-draw-fs") ? "Minimizar" : "Pantalla completa";
 }
 
-function showHoldWord(show) {
-  if (!game || !isMyTurnToDraw()) return;
+let holdWordDownAt = 0;
+let holdWordTimer = null;
+let holdWordVisible = false;
+let holdWordPinnedByTap = false;
+let holdWordLastRev = 0;
+
+function hideHoldWordPeek() {
+  if (holdWordTimer) {
+    clearTimeout(holdWordTimer);
+    holdWordTimer = null;
+  }
+  holdWordVisible = false;
+  holdWordPinnedByTap = false;
+  holdWordDownAt = 0;
+  const peek = document.getElementById("holdWordPeek");
+  if (peek) {
+    peek.classList.remove("visible");
+    peek.setAttribute("aria-hidden", "true");
+  }
+  const peekText = document.getElementById("holdWordPeekText");
+  if (peekText) peekText.textContent = "";
+  const peekCat = document.getElementById("holdWordPeekCat");
+  if (peekCat) peekCat.textContent = "";
   const btn = document.getElementById("holdWordBtn");
+  if (btn) {
+    btn.classList.remove("is-peeking");
+    btn.textContent = "Ver palabra";
+  }
+}
+
+function showHoldWord(show, ev) {
+  if (!show) {
+    if (ev && ev.type === "pointerleave" && holdWordPinnedByTap) return;
+    if (
+      ev &&
+      ev.type === "pointerup" &&
+      holdWordVisible &&
+      holdWordDownAt > 0 &&
+      (Date.now() - holdWordDownAt) < 300
+    ) {
+      holdWordPinnedByTap = true;
+      holdWordDownAt = 0;
+      const btn = document.getElementById("holdWordBtn");
+      if (btn) btn.textContent = "Ocultar";
+      if (holdWordTimer) clearTimeout(holdWordTimer);
+      holdWordTimer = setTimeout(hideHoldWordPeek, 2600);
+      return;
+    }
+    hideHoldWordPeek();
+    return;
+  }
+
+  if (!game || !isMyTurnToDraw()) {
+    hideHoldWordPeek();
+    return;
+  }
+  if (holdWordPinnedByTap) {
+    hideHoldWordPeek();
+    return;
+  }
   const w = getBoardSecretWord();
-  if (btn) btn.textContent = show && w ? w : "Ver palabra";
+  if (!w) return;
+  if (holdWordTimer) {
+    clearTimeout(holdWordTimer);
+    holdWordTimer = null;
+  }
+  holdWordDownAt = Date.now();
+  holdWordVisible = true;
+  holdWordPinnedByTap = false;
+  holdWordLastRev = game.wordRevision || 0;
+
+  const peekText = document.getElementById("holdWordPeekText");
+  if (peekText) peekText.textContent = w;
+  const peekCat = document.getElementById("holdWordPeekCat");
+  if (peekCat) peekCat.textContent = (game.currentWord && game.currentWord.cat) ? game.currentWord.cat : "";
+  const peek = document.getElementById("holdWordPeek");
+  if (peek) {
+    peek.classList.add("visible");
+    peek.setAttribute("aria-hidden", "false");
+  }
+  const btn = document.getElementById("holdWordBtn");
+  if (btn) {
+    btn.classList.add("is-peeking");
+    btn.textContent = "Viendo...";
+  }
 }
 
 /* ===================== AUTHORITATIVE TIMER (HOST / LOCAL ONLY) ===================== */
@@ -1729,7 +1876,27 @@ function startTimer() {
       timerInt = null;
       return;
     }
-    if (game.buzzer) return;
+    if (game.buzzer) {
+      const maxSec = Math.max(1, Number(game.buzzer.maxSec) || Number(game.buzzerAnswerSec) || 8);
+      game.buzzer.timeLeft = Math.max(0, Number(game.buzzer.timeLeft ?? maxSec) - 1);
+      if (game.buzzer.timeLeft <= 3 && game.buzzer.timeLeft > 0) playTickCue();
+      if (game.buzzer.timeLeft <= 0) {
+        const who = game.buzzer.playerName || "Jugador";
+        failBuzzerAndResumeHost(game.buzzer.teamIdx, `${who} no respondió a tiempo · ¡Sigue el dibujo!`);
+        return;
+      }
+      updateTimerBadges();
+      if (lanMode && isLanHost) {
+        broadcastTick({
+          timeLeft: game.timeLeft,
+          relayLeft: game.relayLeft,
+          sabotageRemaining: game.sabotage ? game.sabotage.remainingSec : null,
+          buzzerLockoutSec: game.buzzerLockoutSec || {},
+          buzzerTimeLeft: game.buzzer.timeLeft
+        });
+      }
+      return;
+    }
 
     game.timeLeft = Math.max(0, game.timeLeft - 1);
     let needFullSync = false;
@@ -1911,7 +2078,9 @@ function applyLocalSabotageUI(canDraw) {
   if (game.sabotage.kind === "inverted" && canDraw) wrap.classList.add("inverted");
 }
 
-/* ===================== BUZZER (TODOS JUEGAN + 1v1 / GUESSERS) ===================== */
+/* ===================== ¡YO LA SÉ! (TIMED CLAIM + 1v1 / GUESSERS) ===================== */
+let lastFocusedBuzzerKey = "";
+
 function pressBuzzer() {
   if (!canMyClientBuzzNow()) return;
   const myTeam = Math.max(0, getMyTeamIdx());
@@ -1920,14 +2089,37 @@ function pressBuzzer() {
   beep(980, 0.14);
   vibrate(50);
   if (lanMode && !isLanHost) sendAction("buzzer_press");
-  else handleBuzzerHost(myTeam, getMyName());
+  else handleBuzzerHost(myTeam, getMyName(), myClientId);
 }
 
-function handleBuzzerHost(teamIdx, playerName) {
+function handleBuzzerHost(teamIdx, playerName, clientId = "") {
   if (!game || game.buzzer) return;
   if ((game.buzzerLockoutSec && game.buzzerLockoutSec[teamIdx]) > 0) return;
-  game.buzzer = { teamIdx, playerName };
-  game.lastEvent = { id: Date.now(), type: "buzzer", text: `${playerName} tocó el buzzer` };
+  const maxSec = Math.max(4, Math.min(15, Number(game.buzzerAnswerSec) || 8));
+  game.buzzer = {
+    teamIdx,
+    playerName,
+    clientId: clientId || "",
+    claimId: Date.now(),
+    timeLeft: maxSec,
+    maxSec
+  };
+  game.lastEvent = { id: Date.now(), type: "buzzer", text: `${playerName} tocó ¡Yo la sé! (${maxSec}s)` };
+  renderGame();
+  syncGameState();
+}
+
+function failBuzzerAndResumeHost(failedTeam, reasonText) {
+  if (!game) return;
+  if (!game.buzzerLockoutSec) game.buzzerLockoutSec = {};
+  if (typeof failedTeam === "number" && failedTeam >= 0) {
+    game.buzzerLockoutSec[failedTeam] = 4;
+  }
+  game.buzzer = null;
+  game.lastEvent = { id: Date.now(), type: "buzzer", text: reasonText };
+  beep(300, 0.14, "sawtooth", 0.08);
+  showEventBanner(reasonText, "warn");
+  toast(reasonText, "warn");
   renderGame();
   syncGameState();
 }
@@ -1950,16 +2142,25 @@ function resolveBuzzerHost(correct) {
     finishTurnHost(true, playerName, buzzerTeamIdx);
   } else {
     const failedTeam = game.buzzer.teamIdx;
-    if (!game.buzzerLockoutSec) game.buzzerLockoutSec = {};
-    game.buzzerLockoutSec[failedTeam] = 4;
-    game.buzzer = null;
-    toast("Falló: bloqueo de 4s para ese equipo", "warn");
-    renderGame();
-    syncGameState();
+    const who = game.buzzer.playerName || "Jugador";
+    failBuzzerAndResumeHost(failedTeam, `${who} falló · ¡Sigue el dibujo! (bloqueo 4s)`);
   }
 }
 
-/* ===================== QUICK-GUESS AUTO-MATCH CHAT ===================== */
+function submitBuzzerAnswer() {
+  if (!game || game.phase !== "draw" || !game.buzzer) return;
+  const inp = document.getElementById("buzzerAnswerInput");
+  const raw = (inp ? inp.value : "").trim().slice(0, 40);
+  if (!raw) return;
+  if (inp) inp.value = "";
+  if (isLanHost) {
+    handleGuessChatHost(myClientId, raw);
+  } else {
+    sendAction("guess_chat", { text: raw });
+  }
+}
+
+/* ===================== QUICK-GUESS AUTO-MATCH CHAT & SPANISH FUZZY MATCHER ===================== */
 let guessChatLog = [];
 
 function clearGuessChat() {
@@ -1981,7 +2182,7 @@ function levenshteinDist(a, b) {
   if (a === b) return 0;
   const al = a.length;
   const bl = b.length;
-  if (Math.abs(al - bl) > 2) return 99;
+  if (Math.abs(al - bl) > 3) return 99;
   if (!al) return bl;
   if (!bl) return al;
   let prev = Array.from({ length: bl + 1 }, (_, j) => j);
@@ -1994,6 +2195,109 @@ function levenshteinDist(a, b) {
     prev = cur;
   }
   return prev[bl];
+}
+
+function stripLeadingSpanishArticle(normStr) {
+  const s = String(normStr || "").trim();
+  const stripped = s.replace(/^(?:el|la|los|las|un|una|unos|unas)\s+/, "");
+  return stripped.length >= 2 ? stripped : s;
+}
+
+function spanishPhoneticKey(normStr) {
+  return String(normStr || "")
+    .replace(/ch/g, "\u0001")
+    .replace(/h/g, "")
+    .replace(/\u0001/g, "ch")
+    .replace(/v/g, "b")
+    .replace(/z/g, "s")
+    .replace(/c(?=[ei])/g, "s")
+    .replace(/ll/g, "y")
+    .replace(/g(?=[ei])/g, "j")
+    .replace(/gu(?=[ei])/g, "g")
+    .replace(/qu(?=[ei])/g, "k")
+    .replace(/c/g, "k")
+    .replace(/w/g, "u")
+    .replace(/n(?=[bp])/g, "m")
+    .replace(/([a-z0-9])\1+/g, "$1");
+}
+
+function spanishStemWord(word) {
+  const p = spanishPhoneticKey(word);
+  const forms = new Set([p]);
+  if (p.length >= 5 && p.endsWith("ses")) {
+    forms.add(p.slice(0, -2));
+  } else if (p.length >= 5 && p.endsWith("es")) {
+    forms.add(p.slice(0, -2));
+    forms.add(p.slice(0, -1));
+  }
+  if (p.length >= 4 && p.endsWith("s")) {
+    forms.add(p.slice(0, -1));
+  }
+  if (p.length >= 5 && p.endsWith("ora")) {
+    forms.add(p.slice(0, -1));
+  }
+  if (p.length >= 5 && (p.endsWith("a") || p.endsWith("o"))) {
+    forms.add(p.slice(0, -1) + "o");
+  }
+  return Array.from(forms);
+}
+
+function wordsShareSpanishStem(wA, wB) {
+  const stemsA = spanishStemWord(wA);
+  const stemsB = new Set(spanishStemWord(wB));
+  return stemsA.some((s) => stemsB.has(s));
+}
+
+function evaluateGuessMatch(rawGuess, rawTarget, mode = "flexible") {
+  const normGuess = normalizeGuessText(rawGuess);
+  const normTarget = normalizeGuessText(rawTarget);
+  if (!normGuess || !normTarget) return "miss";
+  if (normGuess === normTarget) return "exact";
+
+  if (mode === "strict") {
+    if (normTarget.length >= 5 && levenshteinDist(normGuess, normTarget) === 1) return "close";
+    return "miss";
+  }
+
+  const gCore = stripLeadingSpanishArticle(normGuess);
+  const tCore = stripLeadingSpanishArticle(normTarget);
+  if (gCore && gCore === tCore) return "flexible";
+
+  const gJoin = gCore.replace(/\s+/g, "");
+  const tJoin = tCore.replace(/\s+/g, "");
+  if (gJoin && gJoin === tJoin) return "flexible";
+
+  const pG = spanishPhoneticKey(gJoin);
+  const pT = spanishPhoneticKey(tJoin);
+  if (tJoin.length >= 4 && pG === pT) return "flexible";
+
+  const gWords = gCore.split(" ").filter(Boolean);
+  const tWords = tCore.split(" ").filter(Boolean);
+  if (gWords.length === tWords.length && tWords.length > 0) {
+    const allMatch = tWords.every((tw, i) => {
+      const gw = gWords[i];
+      if (gw === tw) return true;
+      if (Math.max(gw.length, tw.length) < 4) return false;
+      return wordsShareSpanishStem(gw, tw);
+    });
+    if (allMatch) return "flexible";
+  }
+
+  const d = Math.min(levenshteinDist(gJoin, tJoin), levenshteinDist(pG, pT));
+  if (tJoin.length >= 5 && tJoin.length <= 7 && d <= 1) return "flexible";
+  if (tJoin.length >= 8 && d <= 2) return "flexible";
+
+  if (tJoin.length === 4 && d === 1) return "close";
+  if (tJoin.length >= 5 && tJoin.length <= 7 && d === 2) return "close";
+  if (tJoin.length >= 8 && d === 3) return "close";
+
+  if (tWords.length >= 2) {
+    const hasPart = tWords.some(
+      (tw) => tw.length >= 4 && gWords.some((gw) => gw.length >= 4 && wordsShareSpanishStem(gw, tw))
+    );
+    if (hasPart) return "close";
+  }
+  return "miss";
 }
 
 function isTeamEligibleToGuess(teamIdx) {
@@ -2028,6 +2332,11 @@ function handleGuessChatHost(clientId, rawText) {
   const drawer = getCurrentDrawer();
   if (drawer && drawer.id === clientId) return;
 
+  const isBuzzerClaim = Boolean(game.buzzer);
+  if (isBuzzerClaim && game.buzzer.clientId && game.buzzer.clientId !== clientId) {
+    return;
+  }
+
   const clean = String(rawText || "").replace(/\s+/g, " ").trim().slice(0, 40);
   if (!clean) return;
 
@@ -2035,17 +2344,17 @@ function handleGuessChatHost(clientId, rawText) {
   const senderName = member ? member.name : (clientId === myClientId ? getMyName() : "Jugador");
   const senderTeamIdx = getTeamIdxForClient(clientId);
   if (!isTeamEligibleToGuess(senderTeamIdx)) return;
-  const normGuess = normalizeGuessText(clean);
-  const normTarget = normalizeGuessText(hostBoardWord);
+
+  const match = evaluateGuessMatch(clean, hostBoardWord, game.guessFlex || "flexible");
   const baseId = "g_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5);
 
-  if (normGuess && normTarget && normGuess === normTarget) {
+  if (match === "exact" || match === "flexible") {
     const hitItem = {
       id: baseId,
       sender: senderName,
       teamIdx: senderTeamIdx,
-      text: `¡Acertó "${hostBoardWord}"!`,
-      tag: "¡Acertó!",
+      text: match === "flexible" ? `"${clean}" → ¡Era "${hostBoardWord}"!` : `¡Acertó "${hostBoardWord}"!`,
+      tag: match === "flexible" ? "¡Acertó (similar)!" : "¡Acertó!",
       kind: "hit",
       ts: Date.now()
     };
@@ -2056,7 +2365,23 @@ function handleGuessChatHost(clientId, rawText) {
     return;
   }
 
-  const isClose = Boolean(normTarget.length >= 5 && normGuess && levenshteinDist(normGuess, normTarget) === 1);
+  if (isBuzzerClaim) {
+    const failItem = {
+      id: baseId,
+      sender: senderName,
+      teamIdx: senderTeamIdx,
+      text: clean,
+      tag: match === "close" ? "¡Casi! · Falló" : "Falló",
+      kind: match === "close" ? "close" : "guess",
+      ts: Date.now()
+    };
+    onGuessChatMessage(failItem);
+    broadcastChat(failItem);
+    failBuzzerAndResumeHost(game.buzzer.teamIdx, `${senderName} dijo "${clean}" · ¡Sigue el dibujo!`);
+    return;
+  }
+
+  const isClose = match === "close";
   const item = {
     id: baseId,
     sender: senderName,
@@ -2199,6 +2524,7 @@ function finishTurnHost(guessed, winnerNote, guesserTeamIdx = -1) {
   clearInterval(timerInt);
   timerInt = null;
   forceFinishActiveStroke();
+  hideHoldWordPeek();
   exitDrawFs();
   game.buzzer = null;
   closeWhoGuessedModal();
@@ -2742,6 +3068,7 @@ async function downloadMuseumItem(idx) {
 function returnHomeFromWin() {
   stopConfetti();
   stopAllGameTimers();
+  hideHoldWordPeek();
   game = null;
   imp = null;
   winAwards = null;
@@ -2790,6 +3117,7 @@ function confirmExit() {
 
 function confirmExitImmediate() {
   stopAllGameTimers();
+  hideHoldWordPeek();
   exitDrawFs();
   stopConfetti();
   game = null;
@@ -2813,10 +3141,18 @@ function confirmExitImmediate() {
 }
 
 function handleHardwareBack() {
-  // 1. Close topmost open modal
+  // 1. Close topmost open modal (unless locked by a mandatory update)
   const openModals = document.querySelectorAll(".modal-backdrop.open");
   if (openModals.length > 0) {
-    openModals[openModals.length - 1].classList.remove("open");
+    const topModal = openModals[openModals.length - 1];
+    if (
+      topModal.classList.contains("is-mandatory") ||
+      (topModal.id === "updateModal" && typeof isUpdateModalLocked === "function" && isUpdateModalLocked())
+    ) {
+      toast("Actualiza Drawdle para continuar", "warn");
+      return;
+    }
+    topModal.classList.remove("open");
     return;
   }
   // 2. Exit fullscreen draw mode
@@ -3328,13 +3664,13 @@ function dismissIntroSplash() {
 /* ===================== MODAL UX & BOOT ===================== */
 document.querySelectorAll(".modal-backdrop").forEach((bd) => {
   bd.addEventListener("click", (e) => {
-    if (e.target === bd) bd.classList.remove("open");
+    if (e.target === bd && !bd.classList.contains("is-mandatory")) bd.classList.remove("open");
   });
 });
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
+    document.querySelectorAll(".modal-backdrop.open:not(.is-mandatory)").forEach((m) => m.classList.remove("open"));
   }
 });
 
@@ -3342,7 +3678,8 @@ initPalette();
 updateWordCount();
 syncSettingsUI();
 const didRestore = restoreLanSessionIfPresent();
-if (didRestore) {
+const didInvite = !didRestore && typeof consumeOnlineInviteFromUrl === "function" && consumeOnlineInviteFromUrl();
+if (didRestore || didInvite || window.__DRAW_FORCE_DISMISS_SPLASH) {
   dismissIntroSplash();
 } else {
   setTimeout(dismissIntroSplash, 1450);

@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths:
       - "relay/**"
+      - "www/**"
+      - "package.json"
       - ".github/workflows/deploy-relay.yml"
   pull_request:
     paths:
       - "relay/**"
+      - "www/**"
+      - "package.json"
       - ".github/workflows/deploy-relay.yml"
   workflow_dispatch:
 
@@ -53,7 +57,8 @@ jobs:
           for i in $(seq 1 12); do
             if curl -sf https://drawdle.tskt.online/health; then
               echo ""
-              echo "Relay is healthy!"
+              curl -sfI https://drawdle.tskt.online/manifest.webmanifest >/dev/null
+              echo "Relay and PWA manifest are healthy!"
               exit 0
             fi
             echo "Waiting for drawdle.tskt.online SSL/DNS ($i/12)..."

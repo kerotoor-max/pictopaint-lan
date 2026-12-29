@@ -38,6 +38,8 @@ let heartbeatTimer = null;
 let lastRxAt = 0;
 let lobbyPlayers = [];
 let lobbyFormat = "teams"; // "teams" | "individual"
+let lobbyGuessFlex = "flexible"; // "flexible" | "strict"
+let lobbyBuzzerSec = 8; // 5 | 8 | 12
 let lobbyDisconnectTimers = new Map();
 let myLanSecret = null; // Delivered strictly to target client via WS "secret" channel
 
@@ -189,12 +191,40 @@ function openLanMenu() {
 }
 
 function openOnlineMenu() {
+  if (typeof isUpdateModalLocked === "function" && isUpdateModalLocked()) {
+    if (typeof toast === "function") toast("Actualiza Drawdle para continuar", "warn");
+    return;
+  }
   showScreen("scrOnline");
   try {
     const saved = localStorage.getItem("pp_name");
     const inp = document.getElementById("onlinePlayerName");
     if (saved && inp) inp.value = saved;
   } catch (_) {}
+  if (typeof checkAppUpdate === "function" && typeof lastUpdateCheckOk !== "undefined" && !lastUpdateCheckOk) {
+    checkAppUpdate({ silent: true });
+  }
+}
+
+function consumeOnlineInviteFromUrl() {
+  let rawCode = "";
+  try {
+    const params = new URLSearchParams(location.search || "");
+    rawCode = params.get("code") || "";
+  } catch (_) {}
+  const code = normalizeRoomCode(rawCode);
+  if (code.length < 4) return false;
+
+  const formatted = formatRoomCode(code);
+  openOnlineMenu();
+  const codeInp = document.getElementById("joinOnlineCode");
+  if (codeInp) codeInp.value = formatted;
+  const nameInp = document.getElementById("onlinePlayerName");
+  if (nameInp && !nameInp.value.trim()) {
+    setTimeout(() => { try { nameInp.focus(); } catch (_) {} }, 120);
+  }
+  toast(`Sala ${formatted} lista · escribe tu nombre y entra`, "ok");
+  return true;
 }
 
 function updateOnlineCodeCard() {
@@ -290,6 +320,23 @@ function setGuestHelpCopy(isOnline) {
   }
 }
 
+function normalizeBuzzerSec(val) {
+  const n = parseInt(val, 10);
+  return (n === 5 || n === 8 || n === 12) ? n : 8;
+}
+
+function setOnlineRoomOption(targetId, val) {
+  const inp = document.getElementById(targetId);
+  if (!inp) return;
+  inp.value = String(val);
+  document.querySelectorAll(`.seg-group[data-target="${targetId}"] .seg-btn`).forEach((btn) => {
+    const active = btn.getAttribute("data-val") === String(val);
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  if (typeof playTapCue === "function") playTapCue();
+}
+
 async function startOnlineHost() {
   clearGuestSession();
   intentionalDisconnect = false;
@@ -300,6 +347,10 @@ async function startOnlineHost() {
   lanRoom = generatePrivateRoomCode();
   onlineRoomLocked = false;
   lobbyFormat = "teams";
+  const flexInp = document.getElementById("onlineGuessFlex");
+  const secInp = document.getElementById("onlineBuzzerSec");
+  lobbyGuessFlex = (flexInp && flexInp.value === "strict") ? "strict" : "flexible";
+  lobbyBuzzerSec = normalizeBuzzerSec(secInp ? secInp.value : 8);
   lanHostIp = "";
   myLanSecret = null;
 
@@ -331,6 +382,13 @@ function joinOnlineRoom(tv) {
     return;
   }
   if (inp) inp.value = formatRoomCode(code);
+  try {
+    if (location.search && location.search.includes("code=")) {
+      const cleanUrl = new URL(location.href);
+      cleanUrl.searchParams.delete("code");
+      history.replaceState(null, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
+  } catch (_) {}
 
   intentionalDisconnect = false;
   netTransport = "online";
@@ -411,6 +469,8 @@ async function startLanHost() {
     lanRoom = "SALA";
     onlineRoomLocked = false;
     lobbyFormat = "teams";
+    lobbyGuessFlex = "flexible";
+    lobbyBuzzerSec = 8;
     isLanHost = true;
     isTvMode = false;
     lanMode = true;
@@ -443,6 +503,10 @@ async function startLanHost() {
 }
 
 function joinLanRoom(tv) {
+  if (!getPlugin() && location.protocol === "https:") {
+    toast("Desde la web usa Sala Online (Privada). Para Sala LAN sin internet escanea el QR local del anfitrión.", "warn");
+    return;
+  }
   const rawIp = document.getElementById("joinHostIp").value || location.hostname;
   const ip = sanitizeHostIp(rawIp);
   if (!ip) {
@@ -847,6 +911,12 @@ function applyRemoteState(st) {
   if (typeof st.lobbyFormat === "string") {
     lobbyFormat = st.lobbyFormat === "individual" ? "individual" : "teams";
   }
+  if (typeof st.lobbyGuessFlex === "string") {
+    lobbyGuessFlex = st.lobbyGuessFlex === "strict" ? "strict" : "flexible";
+  }
+  if (st.lobbyBuzzerSec !== undefined) {
+    lobbyBuzzerSec = normalizeBuzzerSec(st.lobbyBuzzerSec);
+  }
 
   if (Array.isArray(st.lobbyPlayers)) {
     lobbyPlayers = st.lobbyPlayers;
@@ -1154,6 +1224,22 @@ function setLobbyFormat(fmt) {
   broadcastLobbyState();
 }
 
+function setLobbyGuessFlex(val) {
+  if (!isLanHost) return;
+  lobbyGuessFlex = val === "strict" ? "strict" : "flexible";
+  if (typeof playTapCue === "function") playTapCue();
+  renderLobby();
+  broadcastLobbyState();
+}
+
+function setLobbyBuzzerSec(val) {
+  if (!isLanHost) return;
+  lobbyBuzzerSec = normalizeBuzzerSec(val);
+  if (typeof playTapCue === "function") playTapCue();
+  renderLobby();
+  broadcastLobbyState();
+}
+
 function renderLobby() {
   const activePlayers = lobbyPlayers.filter((p) => p.team !== -1);
   const isInd = lobbyFormat === "individual";
@@ -1162,6 +1248,16 @@ function renderLobby() {
 
   document.querySelectorAll("#lobbyFormatSeg .seg-btn").forEach((btn) => {
     const active = btn.getAttribute("data-val") === lobbyFormat;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  document.querySelectorAll("#lobbyGuessFlexSeg .seg-btn").forEach((btn) => {
+    const active = btn.getAttribute("data-val") === lobbyGuessFlex;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  document.querySelectorAll("#lobbyBuzzerSecSeg .seg-btn").forEach((btn) => {
+    const active = btn.getAttribute("data-val") === String(lobbyBuzzerSec);
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
@@ -1207,6 +1303,8 @@ function renderLobby() {
       });
     }
     if (tvCount > 0) parts.push(`<span class="badge neutral">TV: ${tvCount}</span>`);
+    parts.push(`<span class="badge cyan">${lobbyGuessFlex === "strict" ? "Ortografía exacta" : "Ortografía flexible"}</span>`);
+    parts.push(`<span class="badge warn">¡Yo la sé! ${lobbyBuzzerSec}s</span>`);
     summaryEl.innerHTML = parts.join("");
   }
 
@@ -1251,7 +1349,7 @@ function renderLobby() {
 
 function broadcastLobbyState() {
   if (!isLanHost) return;
-  broadcastState({ screen: "lobby", lobbyPlayers, lobbyFormat }, { activeDrawerId: "", clearSecrets: true });
+  broadcastState({ screen: "lobby", lobbyPlayers, lobbyFormat, lobbyGuessFlex, lobbyBuzzerSec }, { activeDrawerId: "", clearSecrets: true });
 }
 
 function goSetupFromLobby() {
@@ -1262,6 +1360,11 @@ function goSetupFromLobby() {
   }
   const fmtEl = document.getElementById("cfgPlayFormat");
   if (fmtEl) fmtEl.value = lobbyFormat;
+  const flexEl = document.getElementById("cfgGuessFlex");
+  if (flexEl) flexEl.value = lobbyGuessFlex;
+  const secEl = document.getElementById("cfgBuzzerSec");
+  if (secEl) secEl.value = String(lobbyBuzzerSec);
+  if (typeof syncSetupSegments === "function") syncSetupSegments();
 
   if (lobbyFormat === "teams") {
     let usedCount = normalizeActiveLobbyTeams();
@@ -1312,6 +1415,8 @@ async function teardownLan() {
   lanRoom = "SALA";
   onlineRoomLocked = false;
   lobbyFormat = "teams";
+  lobbyGuessFlex = "flexible";
+  lobbyBuzzerSec = 8;
   isLanHost = false;
   isTvMode = false;
   lobbyPlayers = [];
