@@ -5,6 +5,23 @@ const MAX_DRAW_HISTORY = 500;
 const MAX_IMP_HISTORY = 200;
 const MAX_MESSAGE_BYTES = 256 * 1024;
 const IDLE_CLEANUP_MS = 5 * 60 * 1000;
+const MIN_APP_VERSION = "1.3.3";
+
+function compareSemver(a, b) {
+  const sA = String(a || "").replace(/^v/i, "").trim();
+  const sB = String(b || "").replace(/^v/i, "").trim();
+  if (!/^\d+(?:\.\d+){0,2}/.test(sA)) return -1;
+  if (!/^\d+(?:\.\d+){0,2}/.test(sB)) return 1;
+  const pa = sA.split(".").map((x) => parseInt(x, 10) || 0);
+  const pb = sB.split(".").map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
+  }
+  return 0;
+}
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -519,6 +536,18 @@ export class DrawdleRoom extends DurableObject {
       return;
     }
 
+    const clientVer = String(msg.appVersion || "").trim();
+    if (!clientVer || compareSemver(clientVer, MIN_APP_VERSION) < 0) {
+      this.safeSend(ws, {
+        type: "room_error",
+        code: "update_required",
+        minVersion: MIN_APP_VERSION,
+        message: `Actualización obligatoria (v${MIN_APP_VERSION}). Actualiza Drawdle para entrar a salas online.`
+      });
+      this.safeClose(ws, 4005, "update_required");
+      return;
+    }
+
     if (isHost) {
       this.roomActive = true;
       const oldHost = this.findHostSocket(ws);
@@ -721,7 +750,7 @@ export default {
 
     if (url.pathname === "/health") {
       return new Response(
-        JSON.stringify({ ok: true, service: "drawdle-relay", version: "1.3.2" }),
+        JSON.stringify({ ok: true, service: "drawdle-relay", version: MIN_APP_VERSION, minVersion: MIN_APP_VERSION }),
         {
           status: 200,
           headers: {

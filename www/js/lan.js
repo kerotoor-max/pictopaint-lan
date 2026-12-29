@@ -170,6 +170,10 @@ function setConnStatus(status, label) {
 }
 
 function openLanMenu() {
+  if (typeof isUpdateModalLocked === "function" && isUpdateModalLocked()) {
+    if (typeof toast === "function") toast("Actualiza Drawdle para continuar", "warn");
+    return;
+  }
   showScreen("scrLan");
   try {
     const saved = localStorage.getItem("pp_name");
@@ -650,6 +654,8 @@ function clearRoomSecrets() {
 
 function broadcastState(stateObj, opts = {}) {
   if (!lanMode || !isLanHost) return;
+  const appVersion = typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.3";
+  const nextState = (stateObj && typeof stateObj === "object") ? { ...stateObj, appVersion } : stateObj;
   sendWs({
     type: "state",
     room: lanRoom,
@@ -657,7 +663,7 @@ function broadcastState(stateObj, opts = {}) {
     clearDrawHistory: !!opts.clearDrawHistory,
     clearImpHistory: !!opts.clearImpHistory,
     clearSecrets: !!opts.clearSecrets,
-    state: stateObj
+    state: nextState
   });
 }
 
@@ -767,7 +773,8 @@ function connectWs(ip, port) {
         clientId: myClientId,
         name: getMyName(),
         isHost: isLanHost,
-        isTv: isTvMode
+        isTv: isTvMode,
+        appVersion: typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.3"
       });
 
       if (isLanHost) {
@@ -817,8 +824,13 @@ function handleWsMessage(msg) {
   if (msg.type === "room_error") {
     const errText = msg.message || "No se pudo entrar a la sala";
     const wasOnline = netTransport === "online";
+    const needsUpdate = msg.code === "update_required";
     toast(errText, "err");
     teardownLan().then(() => {
+      if (needsUpdate && typeof enforceMandatoryUpdateFromPeer === "function") {
+        enforceMandatoryUpdateFromPeer(msg.minVersion || "");
+        return;
+      }
       if (wasOnline) openOnlineMenu();
       else openLanMenu();
     });
@@ -906,7 +918,18 @@ function handleWsMessage(msg) {
 }
 
 function applyRemoteState(st) {
-  if (!st || !st.screen) return;
+  if (!st) return;
+  if (
+    st.appVersion &&
+    typeof compareSemver === "function" &&
+    typeof FALLBACK_APP_VERSION === "string" &&
+    compareSemver(st.appVersion, FALLBACK_APP_VERSION) > 0 &&
+    typeof enforceMandatoryUpdateFromPeer === "function"
+  ) {
+    enforceMandatoryUpdateFromPeer(st.appVersion);
+    return;
+  }
+  if (!st.screen) return;
 
   if (typeof st.lobbyFormat === "string") {
     lobbyFormat = st.lobbyFormat === "individual" ? "individual" : "teams";
