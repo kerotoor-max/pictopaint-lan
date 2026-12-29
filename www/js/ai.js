@@ -9,7 +9,7 @@ const GEMINI_PRESET_MODELS = [
   "gemini-2.5-flash",
   "gemini-2.0-flash"
 ];
-const GEMINI_KEY_REGEX = /AIza[0-9A-Za-z_-]{20,}/;
+const GEMINI_KEY_REGEX = /(?:AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_-]{20,}(?:\.[0-9A-Za-z_-]+)*)/;
 const GEMINI_MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024; // 15 MB
 
 function loadAiCfg() {
@@ -110,8 +110,11 @@ function translateGeminiError(status, rawMessage = "", isTimeout = false) {
   if ((status === 400 || status === 401 || status === 403) && /(location|region|country|not supported)/.test(msg)) {
     return "Google Gemini no está disponible en tu región actual. Prueba activando una VPN y vuelve a intentar.";
   }
+  if (status === 401 && /access_token_type_unsupported/.test(msg)) {
+    return "Si acabas de crear esta clave (AQ...), espera 1 minuto a que Google la active y vuelve a pulsar «Guardar y probar». Si el error persiste, crea una clave nueva en Google AI Studio.";
+  }
   if (status === 400 || status === 401 || status === 403) {
-    return "Clave API inválida o incompleta. Verifica que empiece por AIza... y cópiala completa desde Google AI Studio.";
+    return "Clave API inválida o incompleta. Verifica que empiece por AQ... o AIza... y cópiala completa desde Google AI Studio.";
   }
   if (status === 404) {
     return "El modelo seleccionado no está disponible para tu clave. Pulsa «Buscar modelos» para elegir uno compatible.";
@@ -182,12 +185,17 @@ async function geminiListModels(apiKey) {
   const timer = setTimeout(() => ctrl.abort(), 15000);
   try {
     const url = `https://${GEMINI_API_HOST}/v1beta/models?key=${encodeURIComponent(cleanKey)}`;
-    const res = await fetch(url, { method: "GET", signal: ctrl.signal });
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { "x-goog-api-key": cleanKey },
+      signal: ctrl.signal
+    });
     let data = null;
     try { data = await res.json(); } catch (_) {}
     if (!res.ok) {
       const apiMsg = data?.error?.message || `HTTP ${res.status}`;
-      const err = new Error(translateGeminiError(res.status, apiMsg));
+      const reason = data?.error?.details?.[0]?.reason || "";
+      const err = new Error(translateGeminiError(res.status, `${apiMsg} ${reason}`.trim()));
       err.status = res.status;
       throw err;
     }
@@ -244,7 +252,10 @@ async function geminiGenerate({ prompt, parts, attachments, model, expectJson = 
     const url = `https://${GEMINI_API_HOST}/v1beta/models/${encodeURIComponent(useModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": cleanKey
+      },
       body: JSON.stringify({
         contents: [{ parts: reqParts }],
         generationConfig
@@ -255,7 +266,8 @@ async function geminiGenerate({ prompt, parts, attachments, model, expectJson = 
     try { data = await res.json(); } catch (_) {}
     if (!res.ok) {
       const apiMsg = data?.error?.message || `HTTP ${res.status}`;
-      const err = new Error(translateGeminiError(res.status, apiMsg));
+      const reason = data?.error?.details?.[0]?.reason || "";
+      const err = new Error(translateGeminiError(res.status, `${apiMsg} ${reason}`.trim()));
       err.status = res.status;
       throw err;
     }
@@ -448,7 +460,7 @@ async function pasteGeminiApiKey() {
         keyInp.value = String(text || "").trim();
         keyInp.focus();
       }
-      setAiConfigStatus("warn", `<span>El portapapeles no contiene una clave válida (<code>AIza...</code>). Copia la clave completa en Google AI Studio.</span>`);
+      setAiConfigStatus("warn", `<span>El portapapeles no contiene una clave válida (<code>AQ...</code> o <code>AIza...</code>). Copia la clave completa en Google AI Studio.</span>`);
     }
   } catch (_) {
     if (keyInp) keyInp.focus();
@@ -470,7 +482,7 @@ async function saveAndTestGeminiKey() {
   const raw = keyInp ? keyInp.value : "";
   const key = extractGeminiApiKey(raw);
   if (!key) {
-    setAiConfigStatus("err", `<span>La clave debe empezar por <code>AIza...</code> y tener al menos 24 caracteres.</span>`);
+    setAiConfigStatus("err", `<span>La clave debe empezar por <code>AQ...</code> o <code>AIza...</code> y estar completa.</span>`);
     toast("Formato de clave inválido", "err");
     return;
   }
@@ -519,7 +531,7 @@ async function discoverGeminiModels() {
   if (!key) {
     const guide = document.getElementById("aiGuideDetails");
     if (guide) guide.open = true;
-    setAiConfigStatus("warn", `<span>Primero pega tu clave <code>AIza...</code> para buscar modelos compatibles.</span>`);
+    setAiConfigStatus("warn", `<span>Primero pega tu clave <code>AQ...</code> o <code>AIza...</code> para buscar modelos compatibles.</span>`);
     return;
   }
   aiCfg.apiKey = key;
@@ -778,6 +790,14 @@ function saveAiCategoryToBank() {
   saveWords();
   if (typeof renderPackToggles === "function") renderPackToggles();
 
+  const wordsModal = document.getElementById("wordsModal");
+  if (wordsModal && wordsModal.classList.contains("open") && typeof openWordsModal === "function") {
+    openWordsModal(false);
+    const sel = document.getElementById("newWordCat");
+    if (sel) sel.value = cat;
+    if (typeof renderWordsPreviewList === "function") renderWordsPreviewList();
+  }
+
   aiPreviewWords = [];
   aiSelectedSet.clear();
   clearAiAttachment();
@@ -785,6 +805,109 @@ function saveAiCategoryToBank() {
   closeAiWordsModal();
   playWinFanfare();
   toast(`Categoría "${cat}" guardada offline (+${added})`, "ok");
+}
+
+async function generateAiMatchAwards(gallery) {
+  if (!hasConfiguredGeminiKey()) {
+    const err = new Error("Conecta tu clave de Google Gemini en Ajustes para usar el Jurado IA.");
+    err.status = 400;
+    throw err;
+  }
+  const list = Array.isArray(gallery) ? gallery : [];
+  if (list.length === 0) {
+    throw new Error("No hay dibujos suficientes para entregar premios.");
+  }
+
+  // Sample up to 8 drawings preserving original gallery indices.
+  const sampled = [];
+  const step = Math.max(1, list.length / 8);
+  const seenIdx = new Set();
+  for (let i = 0; i < list.length && sampled.length < 8; i++) {
+    const origIdx = Math.min(list.length - 1, Math.floor(i * step));
+    if (seenIdx.has(origIdx)) continue;
+    seenIdx.add(origIdx);
+    sampled.push({ origIdx, item: list[origIdx] });
+  }
+  if (sampled.length < Math.min(8, list.length)) {
+    for (let origIdx = 0; origIdx < list.length && sampled.length < 8; origIdx++) {
+      if (!seenIdx.has(origIdx)) {
+        seenIdx.add(origIdx);
+        sampled.push({ origIdx, item: list[origIdx] });
+      }
+    }
+  }
+
+  const minAwards = Math.min(list.length, 2);
+  const maxAwards = Math.min(5, Math.max(2, list.length));
+  const parts = [
+    {
+      text: [
+        "Eres el jurado de arte más gracioso, ingenioso y carismático del party game de dibujo Drawdle.",
+        `Observa con atención los ${sampled.length} dibujos reales adjuntos y entrega entre ${minAwards} y ${maxAwards} trofeos divertidos en español.`,
+        "Incluye siempre cuando aplique:",
+        '- "El más creativo" (emoji 🎨, tone "cyan")',
+        '- "El más rápido" (emoji ⚡, tone "ok", respetando el menor tiempo elapsedSec entre los que tengan guessed=sí)',
+        '- "El más feo" (emoji 🤡, tone "err", broma cariñosa basada en lo que realmente se ve dibujado)',
+        '- Opcionales divertidos: "El minimalista" (✨, "purp"), "El más colorido" (🌈, "warn"), "Sobreviviente del caos" (😈, "err"), "Arte abstracto" (🖼️, "purp").',
+        "Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:",
+        '{"awards":[{"emoji":"🎨","title":"El más creativo","drawingIndex":0,"tone":"cyan","comment":"Comentario breve y gracioso (máx 120 caracteres)"}]}',
+        "No inventes índices fuera de rango. Usa tonos solo entre: cyan, ok, err, warn, purp."
+      ].join("\n")
+    }
+  ];
+
+  sampled.forEach(({ item }, sampleIdx) => {
+    const meta = [
+      `Dibujo #${sampleIdx}:`,
+      `palabra="${item.word || "---"}"`,
+      `autor="${item.author || "Jugador"}"`,
+      `guessed=${item.guessed ? "sí" : "no"}`,
+      `elapsedSec=${Number(item.elapsedSec) || 0}`,
+      `strokeCount=${Number(item.strokeCount) || 0}`,
+      `colorCount=${Number(item.colorCount) || 1}`,
+      `sabotaged=${item.sabotaged ? "sí" : "no"}`
+    ].join(", ");
+    parts.push({ text: meta });
+
+    const imgStr = String(item.img || "");
+    const comma = imgStr.indexOf(",");
+    if (imgStr.startsWith("data:image/") && comma > 0) {
+      const mimeMatch = imgStr.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+      const mimeType = mimeMatch ? mimeMatch[1] : "image/png";
+      const base64 = imgStr.slice(comma + 1);
+      if (base64) {
+        parts.push({ inline_data: { mime_type: mimeType, data: base64 } });
+      }
+    }
+  });
+
+  const res = await geminiGenerate({ parts, expectJson: true, timeoutMs: 35000 });
+  const rawAwards = Array.isArray(res.json?.awards) ? res.json.awards : [];
+  const allowedTones = new Set(["cyan", "ok", "err", "warn", "purp"]);
+  const awards = [];
+  for (const raw of rawAwards) {
+    if (!raw || typeof raw !== "object") continue;
+    const idx = parseInt(raw.drawingIndex, 10);
+    if (isNaN(idx) || idx < 0 || idx >= sampled.length) continue;
+    const title = String(raw.title || "").trim().slice(0, 32);
+    const comment = String(raw.comment || "").trim().slice(0, 140);
+    if (!title) continue;
+    const tone = allowedTones.has(String(raw.tone || "")) ? String(raw.tone) : "purp";
+    const emoji = String(raw.emoji || "🏆").trim().slice(0, 4) || "🏆";
+    awards.push({
+      emoji,
+      title,
+      tone,
+      comment: comment || "¡Una obra que quedará en la historia de Drawdle!",
+      galleryIdx: sampled[idx].origIdx
+    });
+    if (awards.length >= 5) break;
+  }
+
+  if (awards.length === 0) {
+    throw new Error("Gemini no devolvió premios válidos. Intenta nuevamente.");
+  }
+  return { awards, model: res.model };
 }
 
 syncAiSettingsUI();

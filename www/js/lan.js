@@ -884,6 +884,9 @@ function applyRemoteState(st) {
       applyRemoteImpostorState(st.imp);
     }
   } else if (st.screen === "win" && st.win) {
+    if (st.winAwards && typeof setWinAwardsFromSync === "function") {
+      setWinAwardsFromSync(st.winAwards);
+    }
     if (typeof showWinScreen === "function") {
       showWinScreen(st.win.title, st.win.stats);
     }
@@ -1041,7 +1044,8 @@ function syncCurrentScreenToRoom(opts = {}) {
       screen: "win",
       win: lastWinPayload,
       lobbyPlayers,
-      museumGallery: typeof museumGallery !== "undefined" ? museumGallery : []
+      museumGallery: typeof museumGallery !== "undefined" ? museumGallery : [],
+      winAwards: typeof winAwards !== "undefined" ? winAwards : null
     });
   } else {
     broadcastLobbyState();

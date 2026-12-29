@@ -1235,23 +1235,42 @@ body.mobile-draw-fs .draw-dock {
 .draw-dock { display: flex; flex-direction: column; gap: 8px; }
 .draw-tools-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
 }
-.palette-row { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; justify-content: center; }
-.tool-btns-row { display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; }
+.palette-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+}
+.palette-row::-webkit-scrollbar { display: none; }
+.tool-btns-row { display: flex; gap: 5px; align-items: center; justify-content: center; width: 100%; flex-wrap: nowrap; }
 
 .color-dot {
-  width: 27px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 2px solid #fff;
   box-shadow: 0 0 0 1.5px var(--border-strong), 0 2px 3px rgba(15, 23, 42, 0.14);
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
+  scroll-snap-align: center;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 .color-dot.active {
@@ -1652,9 +1671,10 @@ body.mobile-draw-fs .draw-dock {
   .tile-ic { width: 9px; height: 9px; }
   .token { width: 15px; height: 15px; font-size: 0.54rem; }
   .canvas-wrap { height: 300px; }
-  .draw-tools-row { justify-content: center; }
-  .palette-row { gap: 5px; }
-  .color-dot { width: 25px; height: 25px; }
+  .draw-tools-row { align-items: stretch; }
+  .palette-row { gap: 7px; padding: 5px 8px; }
+  .color-dot { width: 27px; height: 27px; }
+  .awards-grid { grid-template-columns: 1fr; }
   .btn-sm { padding: 6px 8px; font-size: 0.76rem; }
   .brand-title { font-size: 2.15rem; }
   .warn-callout { flex-direction: column; align-items: flex-start; }
@@ -2045,6 +2065,82 @@ body.mobile-draw-fs .draw-hint-bar {
 .seg-btn:disabled {
   opacity: 0.42;
   pointer-events: none;
+}
+
+/* 🏆 Premios de la Partida */
+.awards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+.award-card {
+  background: var(--surface-soft);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  animation: tileRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.award-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+}
+.award-title-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.award-title-pill.tone-cyan { background: var(--cyan-soft); color: var(--cyan-dark); }
+.award-title-pill.tone-ok { background: var(--emerald-soft); color: var(--emerald-dark); }
+.award-title-pill.tone-err { background: var(--coral-soft); color: var(--coral-dark); }
+.award-title-pill.tone-warn { background: var(--amber-soft); color: #B45309; }
+.award-title-pill.tone-purp { background: var(--purple-soft); color: var(--purple-dark); }
+.award-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #fff;
+  display: block;
+  border-bottom: 1px solid var(--border);
+}
+.award-meta {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.award-comment {
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-style: italic;
+}
+.all-museum-details {
+  border-top: 1.5px dashed var(--border-strong);
+  padding-top: 10px;
+  text-align: left;
+}
+.all-museum-details > summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+  padding: 4px 2px;
 }
 
 /* Accessibility: Reduced Motion */

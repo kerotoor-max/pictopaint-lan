@@ -22,6 +22,8 @@ let lastBackPressAt = 0;
 let lastAutoFsKey = "";
 let lastAnnouncedBoardSecret = "";
 let holdWordFlashTimer = null;
+let winAwards = null;
+let aiAwardsInFlight = false;
 
 /* ===================== LOCAL PLAYER BUILDER (ZERO COMMAS, ALL 5 MODES) ===================== */
 function loadLocalPlayers() {
@@ -360,6 +362,8 @@ function renderTeamInputs() {
 function startSelectedGame() {
   ensureAudio();
   museumGallery = [];
+  winAwards = null;
+  aiAwardsInFlight = false;
   lastWinPayload = null;
   lastRenderedEventId = 0;
   lastTurnKey = "";
@@ -710,6 +714,8 @@ function startBoardGame() {
   stopAllGameTimers();
   stopConfetti();
   forceFinishActiveStroke();
+  winAwards = null;
+  aiAwardsInFlight = false;
   if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
   imp = null;
   if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
@@ -1592,6 +1598,7 @@ function useWildcardHost(type) {
       clearGuessChat();
       if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
       game.strokesUsed = 0;
+      game.turnStartTime = game.timeLeft;
       if (game.sabotage && game.sabotage.kind === "onestroke") {
         game.sabotage.strokeDone = false;
       }
@@ -1623,6 +1630,7 @@ function useWildcardHost(type) {
     team.wildcards.time = false;
     vibrate(25);
     game.timeLeft += 15;
+    game.turnStartTime = (game.turnStartTime || game.baseTime || 60) + 15;
     toast("+15 segundos", "ok");
     renderGame();
     syncGameState();
@@ -1649,6 +1657,7 @@ function beginDrawingTurnHost() {
   game.phase = "draw";
   game.strokesUsed = 0;
   game.relayLeft = 10;
+  game.turnStartTime = game.timeLeft;
   clearGuessChat();
   clearCanvas(false);
   sendActiveBoardSecretIfMatch();
@@ -2095,19 +2104,29 @@ function renderGuessChat() {
 }
 
 /* ===================== MUSEUM CAPTURE, SUMMARY & FINISH TURN ===================== */
-function captureToMuseum(guessed) {
+function captureToMuseum(guessed, winnerNote = "") {
   try {
     if (!game || !hostBoardWord || strokes.length === 0) return null;
     const drawer = getCurrentDrawer();
     const team = game.teams[game.turnIdx];
     const dataUrl = renderStrokesToDataUrl(strokes, 480, 360);
+    const startSec = Number(game.turnStartTime || game.baseTime || 60);
+    const leftSec = Number(game.timeLeft || 0);
+    const elapsedSec = Math.max(1, startSec - leftSec);
+    const colorCount = Math.max(1, new Set(strokes.filter((s) => !s.eraser).map((s) => s.color)).size);
     const item = {
       id: "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5),
       word: hostBoardWord,
       author: drawer ? drawer.name : team.name,
       teamColor: team.color,
       guessed: !!guessed,
-      img: dataUrl
+      img: dataUrl,
+      elapsedSec,
+      strokeCount: strokes.length,
+      colorCount,
+      cat: game.currentWord ? (game.currentWord.cat || "") : "",
+      sabotaged: Boolean(game.sabotage),
+      guesser: winnerNote || ""
     };
     museumGallery.push(item);
     if (museumGallery.length > 12) museumGallery.shift();
@@ -2183,7 +2202,7 @@ function finishTurnHost(guessed, winnerNote, guesserTeamIdx = -1) {
   exitDrawFs();
   game.buzzer = null;
   closeWhoGuessedModal();
-  const art = captureToMuseum(guessed);
+  const art = captureToMuseum(guessed, winnerNote);
 
   const team = game.teams[game.turnIdx];
   let detail = game.isIndividual ? "Nadie adivinó este turno" : `${team.name} no avanzó este turno`;
@@ -2364,42 +2383,282 @@ function advanceToNextTurn() {
   syncGameState({ clearDrawHistory: true, clearSecrets: true });
 }
 
+function buildOfflineAwards(gallery) {
+  const list = Array.isArray(gallery) ? gallery : [];
+  if (list.length === 0) return { source: "offline", items: [] };
+
+  const used = new Set();
+  const pickIdx = (candidates, scorer, preferHigher = true) => {
+    const unused = candidates.filter((idx) => !used.has(idx));
+    const pool = unused.length > 0 ? unused : candidates;
+    if (pool.length === 0) return 0;
+    let bestIdx = pool[0];
+    let bestVal = scorer(list[bestIdx]);
+    for (let i = 1; i < pool.length; i++) {
+      const idx = pool[i];
+      const val = scorer(list[idx]);
+      if (preferHigher ? val > bestVal : val < bestVal) {
+        bestIdx = idx;
+        bestVal = val;
+      }
+    }
+    return bestIdx;
+  };
+
+  const allIdx = list.map((_, i) => i);
+  const guessedIdx = allIdx.filter((i) => list[i].guessed);
+  const missedIdx = allIdx.filter((i) => !list[i].guessed);
+  const items = [];
+
+  // 1. El más rápido
+  const fastPool = guessedIdx.length > 0 ? guessedIdx : allIdx;
+  const fastIdx = pickIdx(fastPool, (m) => Number(m.elapsedSec) || 999, false);
+  used.add(fastIdx);
+  const fastSec = Number(list[fastIdx].elapsedSec) || 0;
+  items.push({
+    emoji: "⚡",
+    title: "El más rápido",
+    tone: "ok",
+    comment: list[fastIdx].guessed && fastSec > 0
+      ? `¡Adivinado en solo ${fastSec}s! Velocidad supersónica.`
+      : "¡Directo al grano sin dudar ni un segundo!",
+    galleryIdx: fastIdx
+  });
+
+  // 2. El más creativo
+  if (list.length >= 2) {
+    const creativeIdx = pickIdx(allIdx, (m) => (Number(m.colorCount) || 1) * 3 + (Number(m.strokeCount) || 1), true);
+    used.add(creativeIdx);
+    const cm = list[creativeIdx];
+    items.push({
+      emoji: "🎨",
+      title: "El más creativo",
+      tone: "cyan",
+      comment: `${Number(cm.colorCount) || 1} ${Number(cm.colorCount) === 1 ? "color" : "colores"} y ${Number(cm.strokeCount) || 1} trazos para dar vida a "${cm.word}".`,
+      galleryIdx: creativeIdx
+    });
+  }
+
+  // 3. El más feo (con cariño)
+  if (list.length >= 3) {
+    const uglyPool = missedIdx.length > 0 ? missedIdx : allIdx;
+    const uglyIdx = pickIdx(uglyPool, (m) => (m.guessed ? 0 : 20) + (m.sabotaged ? 5 : 0) - Math.min(10, Number(m.colorCount) || 1), true);
+    used.add(uglyIdx);
+    const um = list[uglyIdx];
+    items.push({
+      emoji: "🤡",
+      title: "El más feo (con cariño)",
+      tone: "err",
+      comment: um.guessed
+        ? "Nadie sabe cómo lo adivinaron… ¡pero funcionó!"
+        : `Ni Picasso habría descifrado este "${um.word}".`,
+      galleryIdx: uglyIdx
+    });
+  }
+
+  // 4. Dynamic bonus trophy
+  if (list.length >= 4) {
+    const sabotagedIdx = allIdx.filter((i) => list[i].sabotaged && !used.has(i));
+    if (sabotagedIdx.length > 0) {
+      const idx = sabotagedIdx[0];
+      used.add(idx);
+      items.push({
+        emoji: "😈",
+        title: "Sobreviviente del caos",
+        tone: "err",
+        comment: "¡Dibujó bajo sabotaje enemigo y dejó su marca!",
+        galleryIdx: idx
+      });
+    } else {
+      const maxColorsIdx = pickIdx(allIdx, (m) => Number(m.colorCount) || 1, true);
+      if ((Number(list[maxColorsIdx].colorCount) || 1) >= 3) {
+        used.add(maxColorsIdx);
+        items.push({
+          emoji: "🌈",
+          title: "El más colorido",
+          tone: "warn",
+          comment: `Usó ${list[maxColorsIdx].colorCount} colores distintos como un verdadero arcoíris.`,
+          galleryIdx: maxColorsIdx
+        });
+      } else {
+        const minIdx = pickIdx(allIdx, (m) => Number(m.strokeCount) || 999, false);
+        used.add(minIdx);
+        items.push({
+          emoji: "✨",
+          title: "El minimalista",
+          tone: "purp",
+          comment: `Menos es más: apenas ${Number(list[minIdx].strokeCount) || 1} trazos para contar la historia.`,
+          galleryIdx: minIdx
+        });
+      }
+    }
+  }
+
+  return { source: "offline", items };
+}
+
+function setWinAwardsFromSync(payload) {
+  if (!payload || !Array.isArray(payload.items)) return;
+  winAwards = payload;
+  if (document.getElementById("scrWin").classList.contains("active")) {
+    renderMuseum();
+  }
+}
+
+async function triggerAiMatchAwards(manual = false) {
+  if (lanMode && !isLanHost) return;
+  if (!museumGallery.length || aiAwardsInFlight) return;
+  if (typeof hasConfiguredGeminiKey !== "function" || !hasConfiguredGeminiKey()) {
+    if (manual) {
+      const guard = document.getElementById("aiGuardModal");
+      if (guard) guard.classList.add("open");
+      else if (typeof openSettingsModal === "function") openSettingsModal({ openAi: true, expandGuide: true });
+    }
+    return;
+  }
+
+  aiAwardsInFlight = true;
+  renderMuseum();
+  try {
+    const res = await generateAiMatchAwards(museumGallery);
+    if (!document.getElementById("scrWin").classList.contains("active")) return;
+    winAwards = { source: "gemini", model: res.model, items: res.awards };
+    renderMuseum();
+    if (lanMode && isLanHost && lastWinPayload) {
+      broadcastState({
+        screen: "win",
+        win: lastWinPayload,
+        lobbyPlayers,
+        museumGallery,
+        winAwards
+      });
+    }
+    if (manual) toast("¡Premios actualizados por Gemini!", "ok");
+  } catch (err) {
+    if (manual) {
+      toast((err && err.message) || "No se pudo consultar al Jurado IA", "err");
+    }
+  } finally {
+    aiAwardsInFlight = false;
+    if (document.getElementById("scrWin").classList.contains("active")) renderMuseum();
+  }
+}
+
 function triggerVictory(team) {
   stopAllGameTimers();
   const title = `¡${team.name} gana!`;
   const stats = `Aciertos totales: ${team.hits} · ${museumGallery.length} ${museumGallery.length === 1 ? "obra" : "obras"} en el museo`;
   lastWinPayload = { title, stats };
+  winAwards = buildOfflineAwards(museumGallery);
+  aiAwardsInFlight = false;
   if (lanMode && isLanHost) {
     broadcastState({
       screen: "win",
       win: lastWinPayload,
       lobbyPlayers,
-      museumGallery
+      museumGallery,
+      winAwards
     }, { clearSecrets: true });
   }
   showWinScreen(title, stats);
+  if (museumGallery.length > 0 && typeof hasConfiguredGeminiKey === "function" && hasConfiguredGeminiKey()) {
+    triggerAiMatchAwards(false);
+  }
 }
 
 function showWinScreen(title, stats) {
   stopAllGameTimers();
   exitDrawFs();
+  const winScr = document.getElementById("scrWin");
+  const alreadyOnWin = winScr && winScr.classList.contains("active");
   document.body.classList.remove("game-drawing");
   document.getElementById("winTitle").textContent = title;
   document.getElementById("winStats").textContent = stats;
   renderMuseum();
-  showScreen("scrWin");
-  playWinFanfare();
-  launchConfetti();
+  if (!alreadyOnWin) {
+    showScreen("scrWin");
+    playWinFanfare();
+    launchConfetti();
+  }
 }
 
 function renderMuseum() {
   const card = document.getElementById("museumCard");
+  if (!card) return;
   if (!museumGallery.length) {
     card.style.display = "none";
     return;
   }
   card.style.display = "flex";
-  document.getElementById("museumCountBadge").textContent = `${museumGallery.length} ${museumGallery.length === 1 ? "obra" : "obras"}`;
+
+  if (!winAwards || !Array.isArray(winAwards.items) || !winAwards.items.length) {
+    winAwards = buildOfflineAwards(museumGallery);
+  }
+
+  const badge = document.getElementById("awardsSourceBadge");
+  if (badge) {
+    if (aiAwardsInFlight) {
+      badge.textContent = "Analizando...";
+      badge.className = "badge cyan";
+    } else if (winAwards.source === "gemini") {
+      badge.textContent = "✨ Gemini IA";
+      badge.className = "badge ok";
+    } else {
+      badge.textContent = "Jurado Local";
+      badge.className = "badge purp";
+    }
+  }
+
+  const statusEl = document.getElementById("awardsAiStatus");
+  const runBtn = document.getElementById("btnRunAiAwards");
+  const isAuthority = !lanMode || isLanHost;
+  const hasKey = typeof hasConfiguredGeminiKey === "function" && hasConfiguredGeminiKey();
+  if (statusEl) {
+    if (aiAwardsInFlight) statusEl.textContent = "Gemini está observando los dibujos para elegir los trofeos...";
+    else if (winAwards.source === "gemini") statusEl.textContent = `Juzgado con IA real (${winAwards.model || "Gemini"}).`;
+    else statusEl.textContent = "Los momentos más memorables de la partida:";
+  }
+  if (runBtn) {
+    runBtn.style.display = isAuthority ? "inline-flex" : "none";
+    runBtn.disabled = aiAwardsInFlight;
+    runBtn.textContent = aiAwardsInFlight
+      ? "Juzgando..."
+      : (hasKey ? "✨ Re-juzgar con IA" : "✨ Activar Jurado IA");
+  }
+
+  const awardsGrid = document.getElementById("awardsGrid");
+  if (awardsGrid) {
+    awardsGrid.innerHTML = winAwards.items.map((aw, idx) => {
+      const m = museumGallery[aw.galleryIdx];
+      if (!m || !m.img) return "";
+      const metaBits = [];
+      if (Number(m.elapsedSec) > 0) metaBits.push(`${m.elapsedSec}s`);
+      if (Number(m.strokeCount) > 0) metaBits.push(`${m.strokeCount} trazos`);
+      const metaLine = [`Por ${escapeHtml(m.author)}`, ...metaBits].join(" · ");
+      const tone = ["cyan", "ok", "err", "warn", "purp"].includes(aw.tone) ? aw.tone : "purp";
+      return `<div class="award-card">
+        <div class="award-card-head">
+          <span class="award-title-pill tone-${tone}">${escapeHtml(aw.emoji || "🏆")} ${escapeHtml(aw.title)}</span>
+          <span class="score-dot" style="background:${m.teamColor || "#0EA5E9"}"></span>
+        </div>
+        <img src="${m.img}" alt="${escapeHtml(m.word)}">
+        <div class="award-meta">
+          <strong style="font-size:0.95rem">${escapeHtml(m.word)}</strong>
+          <span class="subtitle" style="font-size:0.74rem">${metaLine}</span>
+          <p class="award-comment">“${escapeHtml(aw.comment || "")}”</p>
+          <button type="button" class="btn btn-sm" style="margin-top:4px" onclick="downloadAwardItem(${idx})">Compartir PNG</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  const countBadge = document.getElementById("museumCountBadge");
+  if (countBadge) countBadge.textContent = `${museumGallery.length} ${museumGallery.length === 1 ? "obra" : "obras"}`;
+  const allDetails = document.getElementById("allMuseumDetails");
+  const allCount = document.getElementById("allMuseumCount");
+  if (allDetails) allDetails.style.display = "block";
+  if (allCount) allCount.textContent = String(museumGallery.length);
+
   document.getElementById("museumGrid").innerHTML = museumGallery.map((m, idx) =>
     `<div class="museum-card">
       <img src="${m.img}" alt="${escapeHtml(m.word)}">
@@ -2419,6 +2678,39 @@ function loadImageAsync(src) {
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+async function downloadAwardItem(awardIdx) {
+  const aw = winAwards && Array.isArray(winAwards.items) ? winAwards.items[awardIdx] : null;
+  if (!aw) return;
+  const m = museumGallery[aw.galleryIdx];
+  if (!m) return;
+  const imgEl = await loadImageAsync(m.img);
+  const cardDataUrl = renderMuseumShareCard({
+    ...m,
+    imgEl,
+    awardEmoji: aw.emoji,
+    awardTitle: aw.title
+  });
+  const filename = `drawdle-premio-${m.word.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.png`;
+
+  const pl = typeof getPlugin === "function" ? getPlugin() : null;
+  if (pl && typeof pl.shareFile === "function") {
+    try {
+      await pl.shareFile({
+        base64: cardDataUrl,
+        filename,
+        mimeType: "image/png",
+        title: `Drawdle · ${aw.title}`
+      });
+      return;
+    } catch (_) {}
+  }
+
+  const a = document.createElement("a");
+  a.href = cardDataUrl;
+  a.download = filename;
+  a.click();
 }
 
 async function downloadMuseumItem(idx) {
@@ -2452,6 +2744,8 @@ function returnHomeFromWin() {
   stopAllGameTimers();
   game = null;
   imp = null;
+  winAwards = null;
+  aiAwardsInFlight = false;
   myLanSecret = null;
   document.body.classList.remove("game-drawing");
   if (lanMode && isLanHost) {
@@ -2500,6 +2794,8 @@ function confirmExitImmediate() {
   stopConfetti();
   game = null;
   imp = null;
+  winAwards = null;
+  aiAwardsInFlight = false;
   hostBoardWord = "";
   hostImpWord = "";
   hostImpImpostorId = "";

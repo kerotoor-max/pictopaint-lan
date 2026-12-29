@@ -846,11 +846,21 @@
 
   <div class="card col" id="museumCard" style="display:none; width:100%">
     <div class="row between">
-      <h3>Museo de la Partida</h3>
-      <span class="badge ok" id="museumCountBadge">0 obras</span>
+      <div class="row" style="gap:7px">
+        <h3>🏆 Premios de la Partida</h3>
+        <span class="badge purp" id="awardsSourceBadge">Jurado Local</span>
+      </div>
+      <span class="badge ok" id="museumCountBadge" style="display:none">0 obras</span>
     </div>
-    <p class="subtitle" style="text-align:left">Comparte pósters cuadrados (1080×1080) de los mejores dibujos:</p>
-    <div id="museumGrid" class="museum-grid"></div>
+    <div id="awardsAiBar" class="row between" style="gap:8px">
+      <span id="awardsAiStatus" class="subtitle" style="font-size:0.78rem; text-align:left; flex:1">Los momentos más memorables de la partida:</span>
+      <button type="button" id="btnRunAiAwards" class="btn btn-sm btn-purple" style="display:none; flex-shrink:0" onclick="triggerAiMatchAwards(true)">✨ Jurado IA</button>
+    </div>
+    <div id="awardsGrid" class="awards-grid"></div>
+    <details id="allMuseumDetails" class="all-museum-details" style="display:none">
+      <summary>Ver todos los dibujos (<span id="allMuseumCount">0</span>)</summary>
+      <div id="museumGrid" class="museum-grid" style="margin-top:10px"></div>
+    </details>
   </div>
 
   <div class="powered-footer">powered by tskt</div>
@@ -898,8 +908,9 @@
 
     <div class="row" style="flex-wrap:nowrap">
       <select id="newWordCat" style="flex:1" onchange="renderWordsPreviewList()"></select>
-      <button type="button" id="btnDeleteCustomCat" class="btn btn-sm btn-accent btn-icon" style="display:none" onclick="deleteSelectedCustomCategory()" title="Eliminar categoría propia" aria-label="Eliminar categoría">
+      <button type="button" id="btnDeleteCustomCat" class="btn btn-sm btn-accent" style="display:none;flex-shrink:0" onclick="deleteSelectedCustomCategory()" title="Eliminar categoría propia" aria-label="Eliminar categoría">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+        <span>Eliminar</span>
       </button>
     </div>
 
@@ -1009,7 +1020,7 @@
           <ol class="ai-guide-steps">
             <li>Abre <strong>Google AI Studio</strong> e inicia sesión con tu cuenta de Google.</li>
             <li>Pulsa <strong>Create API key</strong>.</li>
-            <li>Copia el código que empieza por <code>AIza...</code>.</li>
+            <li>Copia el código que empieza por <code>AQ...</code> o <code>AIza...</code>.</li>
             <li>Regresa aquí, toca <strong>Pegar</strong> y luego <strong>Guardar y probar</strong>.</li>
           </ol>
           <button type="button" class="btn btn-sm btn-primary btn-block" onclick="openAiStudioExternal()">Abrir Google AI Studio</button>
@@ -1019,7 +1030,7 @@
         <div class="col" style="gap:6px">
           <label for="aiApiKey" class="micro-label">API Key de Google Gemini</label>
           <div class="ai-key-row">
-            <input type="password" id="aiApiKey" autocomplete="off" spellcheck="false" placeholder="Pega tu clave AIza...">
+            <input type="password" id="aiApiKey" autocomplete="off" spellcheck="false" placeholder="Pega tu clave AQ... o AIza...">
             <button type="button" id="btnPasteGeminiKey" class="btn btn-sm btn-primary" onclick="pasteGeminiApiKey()">Pegar</button>
             <button type="button" id="btnToggleAiKeyVis" class="btn btn-sm btn-ghost" aria-pressed="false" onclick="toggleGeminiKeyVisibility()">Mostrar</button>
           </div>
