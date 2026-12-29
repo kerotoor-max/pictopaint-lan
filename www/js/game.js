@@ -20,6 +20,8 @@ let hostImpImpostorId = "";
 let confirmCallback = null;
 let lastBackPressAt = 0;
 let lastAutoFsKey = "";
+let lastAnnouncedBoardSecret = "";
+let holdWordFlashTimer = null;
 
 /* ===================== LOCAL PLAYER BUILDER (ZERO COMMAS, ALL 5 MODES) ===================== */
 function loadLocalPlayers() {
@@ -54,7 +56,9 @@ function addLocalPlayer() {
     toast("Escribe el nombre del jugador", "warn");
     return;
   }
-  const maxAllowed = selectedGameMode === "impostor" ? 8 : 16;
+  const isImp = selectedGameMode === "impostor";
+  const isInd = !isImp && (document.getElementById("cfgPlayFormat")?.value === "individual");
+  const maxAllowed = (isImp || isInd) ? 8 : 16;
   if (localPlayers.length >= maxAllowed) {
     toast(`Máximo ${maxAllowed} jugadores en este modo`, "warn");
     return;
@@ -128,16 +132,20 @@ function renderLocalPlayerBuilder() {
   }
   box.style.display = "flex";
   const isImp = selectedGameMode === "impostor";
+  const isInd = !isImp && (document.getElementById("cfgPlayFormat")?.value === "individual");
+  const isFreeForAll = isImp || isInd;
   const tc = parseInt(document.getElementById("cfgTeams")?.value || "2", 10) || 2;
 
   if (countBadge) countBadge.textContent = `${localPlayers.length} ${localPlayers.length === 1 ? "jugador" : "jugadores"}`;
-  if (shuffleBtn) shuffleBtn.style.display = isImp ? "none" : "inline-flex";
+  if (shuffleBtn) shuffleBtn.style.display = isFreeForAll ? "none" : "inline-flex";
   if (hintEl) {
     hintEl.textContent = isImp
       ? "Añade de 3 a 8 jugadores para pasar el teléfono y descubrir al impostor."
-      : (selectedGameMode === "relay"
-          ? "Agrega los jugadores de cada equipo. Cada 10s sonará el relevo para pasar el teléfono."
-          : "Agrega jugadores y elige su equipo para rotar dibujantes automáticamente.");
+      : (isInd
+          ? "Agrega de 2 a 8 jugadores. Cada uno juega por su cuenta y suma al adivinar y al dibujar."
+          : (selectedGameMode === "relay"
+              ? "Agrega los jugadores de cada equipo. Cada 10s sonará el relevo para pasar el teléfono."
+              : "Agrega jugadores y elige su equipo para rotar dibujantes automáticamente."));
   }
 
   if (localPlayers.length === 0) {
@@ -146,8 +154,8 @@ function renderLocalPlayerBuilder() {
   }
 
   list.innerHTML = localPlayers.map((p, idx) => {
-    const col = isImp ? IMPOSTOR_COLORS[idx % IMPOSTOR_COLORS.length] : TEAM_COLORS[p.team % TEAM_COLORS.length];
-    const teamCtrl = isImp
+    const col = isFreeForAll ? IMPOSTOR_COLORS[idx % IMPOSTOR_COLORS.length] : TEAM_COLORS[p.team % TEAM_COLORS.length];
+    const teamCtrl = isFreeForAll
       ? `<span class="badge" style="background:${col}1f;color:${col}">#${idx + 1}</span>`
       : `<select class="local-team-select" aria-label="Equipo de ${escapeHtml(p.name)}" onchange="setLocalPlayerTeam('${escapeHtml(p.id)}', this.value)">
           ${Array.from({ length: tc }, (_, ti) => `<option value="${ti}" ${p.team === ti ? "selected" : ""}>Eq ${ti + 1}</option>`).join("")}
@@ -221,6 +229,25 @@ function renderPackToggles() {
 }
 
 /* ===================== SETUP ===================== */
+function syncPlayFormatUI() {
+  const fmtEl = document.getElementById("cfgPlayFormat");
+  const indBtn = document.querySelector(".seg-group[data-target='cfgPlayFormat'] .seg-btn[data-val='individual']");
+  const isRelay = selectedGameMode === "relay";
+  if (indBtn) indBtn.disabled = isRelay;
+  if (fmtEl && isRelay && fmtEl.value === "individual") {
+    fmtEl.value = "teams";
+  }
+  const format = fmtEl ? fmtEl.value : "teams";
+  const isInd = format === "individual" && !isRelay;
+  const teamWrap = document.getElementById("setupTeamConfigWrap");
+  if (teamWrap) teamWrap.style.display = isInd ? "none" : "flex";
+  const indHint = document.getElementById("setupIndividualHint");
+  if (indHint) indHint.style.display = isInd ? "block" : "none";
+  syncSetupSegments();
+  renderTeamInputs();
+  renderLocalPlayerBuilder();
+}
+
 function selectGameMode(mode, el) {
   selectedGameMode = mode;
   document.querySelectorAll(".mode-opt").forEach((m) => m.classList.remove("selected"));
@@ -229,12 +256,27 @@ function selectGameMode(mode, el) {
   const lanImpNote = document.getElementById("lanImpostorNote");
   if (lanImpNote) lanImpNote.style.display = setupMode === "lan" && mode === "impostor" ? "block" : "none";
   playTapCue();
-  renderLocalPlayerBuilder();
+  syncPlayFormatUI();
 }
 
 function setSetupSegment(inputId, val) {
   const inp = document.getElementById(inputId);
   if (!inp) return;
+  if (inputId === "cfgPlayFormat") {
+    if (String(val) === "individual" && selectedGameMode === "relay") {
+      toast("Relevos 10s requiere juego por equipos (≥2 por equipo)", "warn");
+      inp.value = "teams";
+      syncSetupSegments();
+      return;
+    }
+    inp.value = String(val);
+    if (setupMode === "lan" && typeof lobbyFormat !== "undefined") {
+      lobbyFormat = String(val) === "individual" ? "individual" : "teams";
+    }
+    playTapCue();
+    syncPlayFormatUI();
+    return;
+  }
   inp.value = String(val);
   syncSetupSegments();
   playTapCue();
@@ -263,11 +305,15 @@ function openSetup(mode) {
       ? (typeof netTransport !== "undefined" && netTransport === "online" ? "Online" : "Sala LAN")
       : "Local";
   }
+  if (mode === "lan") {
+    const fmtEl = document.getElementById("cfgPlayFormat");
+    if (fmtEl && typeof lobbyFormat !== "undefined") {
+      fmtEl.value = selectedGameMode === "relay" ? "teams" : lobbyFormat;
+    }
+  }
   const lanImpNote = document.getElementById("lanImpostorNote");
   if (lanImpNote) lanImpNote.style.display = mode === "lan" && selectedGameMode === "impostor" ? "block" : "none";
-  syncSetupSegments();
-  renderTeamInputs();
-  renderLocalPlayerBuilder();
+  syncPlayFormatUI();
   renderPackToggles();
   showScreen("scrSetup");
 }
@@ -323,6 +369,8 @@ function startSelectedGame() {
   hostImpImpostorId = "";
   myLanSecret = null;
   lastAutoFsKey = "";
+  lastAnnouncedBoardSecret = "";
+  if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
   clearGuessChat();
 
   if (selectedGameMode === "impostor") startImpostorGame();
@@ -334,6 +382,87 @@ function stopAllGameTimers() {
   timerInt = null;
   clearTimeout(summaryTimer);
   summaryTimer = null;
+}
+
+/* ===================== WORD HINT HELPERS (CATEGORY + LETTER COUNT, ZERO LEAK) ===================== */
+function buildWordHintMeta(word) {
+  const clean = String(word || "").trim();
+  if (!clean) return { letterCount: 0, wordLengths: [], pattern: [] };
+  const tokens = clean.split(/\s+/);
+  const wordLengths = [];
+  const pattern = [];
+  let letterCount = 0;
+  tokens.forEach((tok) => {
+    let tokLetters = 0;
+    let tokPattern = "";
+    for (const ch of tok) {
+      if (/[\p{L}\p{N}]/u.test(ch)) {
+        tokLetters++;
+        tokPattern += "_";
+      } else if (ch === "-" || ch === "–" || ch === "—") {
+        tokPattern += "-";
+      } else if (ch === ".") {
+        tokPattern += ".";
+      }
+    }
+    if (tokLetters > 0) {
+      wordLengths.push(tokLetters);
+      letterCount += tokLetters;
+    }
+    if (tokPattern) pattern.push(tokPattern);
+  });
+  return { letterCount, wordLengths, pattern };
+}
+
+function getPublicWordHintMeta(cw) {
+  if (!cw) return { letterCount: 0, wordLengths: [], pattern: [] };
+  if (typeof cw.word === "string" && cw.word.trim()) {
+    return buildWordHintMeta(cw.word);
+  }
+  if (Array.isArray(cw.pattern) && cw.pattern.length) {
+    return {
+      letterCount: Number(cw.letterCount) || 0,
+      wordLengths: Array.isArray(cw.wordLengths) ? cw.wordLengths : [],
+      pattern: cw.pattern
+    };
+  }
+  const count = Number(cw.letterCount) || 0;
+  return {
+    letterCount: count,
+    wordLengths: Array.isArray(cw.wordLengths) ? cw.wordLengths : (count ? [count] : []),
+    pattern: count ? ["_".repeat(count)] : []
+  };
+}
+
+function formatLetterCountLabel(meta) {
+  if (!meta || !meta.letterCount) return "";
+  if (Array.isArray(meta.wordLengths) && meta.wordLengths.length > 1) {
+    return `${meta.letterCount} letras (${meta.wordLengths.join("+")})`;
+  }
+  return `${meta.letterCount} ${meta.letterCount === 1 ? "letra" : "letras"}`;
+}
+
+function renderWordMaskHtml(meta) {
+  if (!meta || !Array.isArray(meta.pattern) || !meta.pattern.length) return "";
+  return meta.pattern.map((grp) => {
+    const slots = [];
+    for (const ch of String(grp)) {
+      if (ch === "_") slots.push(`<span class="word-mask-slot"></span>`);
+      else if (ch === "-") slots.push(`<span class="word-mask-dash"></span>`);
+      else if (ch === ".") slots.push(`<span class="word-mask-dot"></span>`);
+    }
+    return `<span class="word-mask-group">${slots.join("")}</span>`;
+  }).join("");
+}
+
+function flashHoldWordHint() {
+  const btn = document.getElementById("holdWordBtn");
+  if (!btn) return;
+  btn.classList.add("is-updated");
+  clearTimeout(holdWordFlashTimer);
+  holdWordFlashTimer = setTimeout(() => {
+    btn.classList.remove("is-updated");
+  }, 1800);
 }
 
 /* ===================== SECRET HELPERS (PRIVACY ON RAW WS FRAMES) ===================== */
@@ -387,8 +516,18 @@ function sendImpostorSecretTo(targetId) {
 
 function onSecretReceived(secret) {
   if (!secret) return;
-  if (secret.kind === "board_word" && game) renderGame();
-  else if (secret.kind === "imp_role" && imp) renderImpostor();
+  if (secret.kind === "board_word" && game) {
+    if (game.phase === "draw" && isMyTurnToDraw() && secret.word && secret.word !== lastAnnouncedBoardSecret) {
+      lastAnnouncedBoardSecret = secret.word;
+      if ((game.wordRevision || 0) > 0) {
+        toast(`Nueva palabra: ${secret.word}`, "ok");
+        flashHoldWordHint();
+      }
+    }
+    renderGame();
+  } else if (secret.kind === "imp_role" && imp) {
+    renderImpostor();
+  }
 }
 
 function buildPublicGameSnapshot() {
@@ -396,7 +535,15 @@ function buildPublicGameSnapshot() {
   const pub = JSON.parse(JSON.stringify(game));
   // Never leak secret word in public broadcast state while round is active
   if (pub.currentWord && pub.phase !== "summary") {
-    pub.currentWord = { cat: pub.currentWord.cat, word: null };
+    const rawWord = hostBoardWord || pub.currentWord.word;
+    const meta = rawWord ? buildWordHintMeta(rawWord) : getPublicWordHintMeta(pub.currentWord);
+    pub.currentWord = {
+      cat: pub.currentWord.cat,
+      letterCount: meta.letterCount,
+      wordLengths: meta.wordLengths,
+      pattern: meta.pattern,
+      word: null
+    };
   }
   return pub;
 }
@@ -459,7 +606,10 @@ function handleClientAction(msg) {
     renderGame();
     syncGameState();
   } else if (action === "finish_turn" && game.phase === "draw" && isActiveDrawer) {
-    finishTurnHost(!!p.guessed);
+    const rawIdx = parseInt(p.guesserTeamIdx, 10);
+    const validIdx = (!isNaN(rawIdx) && rawIdx >= 0 && rawIdx < game.teams.length && rawIdx !== game.turnIdx) ? rawIdx : -1;
+    const gName = validIdx >= 0 && game.teams[validIdx] ? game.teams[validIdx].name : "";
+    finishTurnHost(!!p.guessed, gName, validIdx);
   } else if (action === "summary_next" && game.phase === "summary") {
     proceedAfterTurnSummary();
   } else if (action === "buzzer_press" && game.phase === "draw") {
@@ -558,67 +708,97 @@ function canDrawWithLimits() {
 function startBoardGame() {
   // Mode isolation: clear Impostor state completely so LocalWsServer never keeps stale activeDrawerId!
   stopAllGameTimers();
+  stopConfetti();
+  forceFinishActiveStroke();
+  if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
   imp = null;
   if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
 
-  const n = parseInt(document.getElementById("cfgTeams").value, 10);
+  const reqFormat = document.getElementById("cfgPlayFormat")?.value || "teams";
+  const explicitIndividual = reqFormat === "individual" && selectedGameMode !== "relay";
   const teams = [];
 
-  if (setupMode === "lan") {
-    const emptyTeams = [];
-    for (let i = 0; i < n; i++) {
-      if (lobbyPlayers.filter((p) => p.team === i).length === 0) emptyTeams.push(i + 1);
-    }
-    if (emptyTeams.length > 0) {
-      toast(`Asigna al menos 1 jugador al Equipo ${emptyTeams.join(", ")}`, "warn");
+  if (explicitIndividual) {
+    const activePlayers = setupMode === "lan"
+      ? lobbyPlayers.filter((p) => p.team !== -1).slice(0, 8)
+      : localPlayers.slice(0, 8);
+    if (activePlayers.length < 2) {
+      toast("Se necesitan al menos 2 jugadores para modo Individual", "warn");
       return;
     }
-    if (selectedGameMode === "relay") {
-      const hasMulti = Array.from({ length: n }, (_, i) => lobbyPlayers.filter((p) => p.team === i).length).some((c) => c >= 2);
-      if (!hasMulti) {
-        toast("Consejo: Relevos 10s se disfruta mejor con ≥2 jugadores por equipo", "warn");
+    activePlayers.forEach((p, i) => {
+      teams.push({
+        name: String(p.name || `Jugador ${i + 1}`).trim().slice(0, 24),
+        color: IMPOSTOR_COLORS[i % IMPOSTOR_COLORS.length],
+        members: [{ id: p.id, name: p.name, online: setupMode === "lan" ? p.online !== false : true }],
+        drawerIdx: 0,
+        pos: 0,
+        hits: 0,
+        wildcards: { time: true, swap: true, sabotage: true }
+      });
+    });
+  } else {
+    const n = parseInt(document.getElementById("cfgTeams").value, 10);
+
+    if (setupMode === "lan") {
+      const emptyTeams = [];
+      for (let i = 0; i < n; i++) {
+        if (lobbyPlayers.filter((p) => p.team === i).length === 0) emptyTeams.push(i + 1);
+      }
+      if (emptyTeams.length > 0) {
+        toast(`Asigna al menos 1 jugador al Equipo ${emptyTeams.join(", ")}`, "warn");
+        return;
+      }
+      if (selectedGameMode === "relay") {
+        const hasMulti = Array.from({ length: n }, (_, i) => lobbyPlayers.filter((p) => p.team === i).length).some((c) => c >= 2);
+        if (!hasMulti) {
+          toast("Consejo: Relevos 10s se disfruta mejor con ≥2 jugadores por equipo", "warn");
+        }
+      }
+    } else {
+      const emptyLocal = [];
+      for (let i = 0; i < n; i++) {
+        if (localPlayers.filter((p) => p.team === i).length === 0) emptyLocal.push(i + 1);
+      }
+      if (emptyLocal.length > 0) {
+        toast(`Agrega al menos 1 jugador al Equipo ${emptyLocal.join(", ")}`, "warn");
+        return;
       }
     }
-  } else {
-    const emptyLocal = [];
+
     for (let i = 0; i < n; i++) {
-      if (localPlayers.filter((p) => p.team === i).length === 0) emptyLocal.push(i + 1);
-    }
-    if (emptyLocal.length > 0) {
-      toast(`Agrega al menos 1 jugador al Equipo ${emptyLocal.join(", ")}`, "warn");
-      return;
+      const members = setupMode === "lan"
+        ? lobbyPlayers.filter((p) => p.team === i).map((p) => ({
+            id: p.id,
+            name: p.name,
+            online: p.online !== false
+          }))
+        : localPlayers.filter((p) => p.team === i).map((p) => ({
+            id: p.id,
+            name: p.name,
+            online: true
+          }));
+      teams.push({
+        name: (document.getElementById("teamName_" + i)?.value || `Equipo ${i + 1}`).trim().slice(0, 24),
+        color: TEAM_COLORS[i % TEAM_COLORS.length],
+        members,
+        drawerIdx: 0,
+        pos: 0,
+        hits: 0,
+        wildcards: { time: true, swap: true, sabotage: true }
+      });
     }
   }
 
-  for (let i = 0; i < n; i++) {
-    const members = setupMode === "lan"
-      ? lobbyPlayers.filter((p) => p.team === i).map((p) => ({
-          id: p.id,
-          name: p.name,
-          online: p.online !== false
-        }))
-      : localPlayers.filter((p) => p.team === i).map((p) => ({
-          id: p.id,
-          name: p.name,
-          online: true
-        }));
-    teams.push({
-      name: (document.getElementById("teamName_" + i)?.value || `Equipo ${i + 1}`).trim().slice(0, 24),
-      color: TEAM_COLORS[i % TEAM_COLORS.length],
-      members,
-      drawerIdx: 0,
-      pos: 0,
-      hits: 0,
-      wildcards: { time: true, swap: true, sabotage: true }
-    });
-  }
-
+  const isIndividual = explicitIndividual || (selectedGameMode !== "relay" && teams.length >= 2 && teams.every((t) => t.members.length === 1));
   const tileCount = parseInt(document.getElementById("cfgTiles").value, 10);
   const baseTime = parseInt(document.getElementById("cfgTime").value, 10);
 
   game = {
+    matchId: "brd_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
     mode: setupMode,
     variant: selectedGameMode,
+    isIndividual,
     teams,
     tiles: buildTiles(tileCount),
     diceType: document.getElementById("cfgDice").value,
@@ -628,6 +808,7 @@ function startBoardGame() {
     phase: "dice",
     pendingSteps: 0,
     currentWord: null,
+    wordRevision: 0,
     timeLeft: baseTime,
     relayLeft: 10,
     specialActive: null,
@@ -643,6 +824,7 @@ function startBoardGame() {
     buzzerLockoutSec: {},
     turnSummary: null,
     diceRolling: false,
+    diceLocked: false,
     diceDisplay: "?",
     lastEvent: null
   };
@@ -667,10 +849,26 @@ function syncGameState(opts = {}) {
 }
 
 function applyRemoteGameState(nextGame) {
-  const prevPhase = game ? game.phase : null;
+  const prevGame = game;
+  const prevMatchId = prevGame ? prevGame.matchId : null;
+  const prevPhase = prevGame ? prevGame.phase : null;
+  const prevWordRev = prevGame ? (prevGame.wordRevision || 0) : 0;
   const prevDrawer = getCurrentDrawer();
   const prevDrawerId = prevDrawer ? prevDrawer.id : null;
-  const prevSabotage = game && game.sabotage ? game.sabotage.kind : null;
+  const prevSabotage = prevGame && prevGame.sabotage ? prevGame.sabotage.kind : null;
+
+  const isNewMatch = !prevGame || (nextGame.matchId && prevMatchId !== nextGame.matchId);
+  if (isNewMatch) {
+    stopConfetti();
+    forceFinishActiveStroke();
+    imp = null;
+    if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
+    clearCanvas(false);
+    clearGuessChat();
+    lastAutoFsKey = "";
+    lastAnnouncedBoardSecret = "";
+    if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
+  }
 
   game = nextGame;
   const curDrawer = getCurrentDrawer();
@@ -682,13 +880,21 @@ function applyRemoteGameState(nextGame) {
   }
   if (game.phase !== "draw" && prevPhase === "draw") {
     exitDrawFs();
+    if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
     if (game.phase !== "summary") clearCanvas(false);
+  }
+  if (!isNewMatch && prevPhase === "draw" && game.phase === "draw" && (game.wordRevision || 0) !== prevWordRev) {
+    forceFinishActiveStroke();
+    clearCanvas(false);
+    clearGuessChat();
+    if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
   }
   if (game.phase === "draw" && prevPhase !== "draw") {
     clearGuessChat();
   }
   if (game.phase === "dice") {
     myLanSecret = null;
+    lastAnnouncedBoardSecret = "";
     clearGuessChat();
   }
 
@@ -709,6 +915,9 @@ function applyRemoteGameState(nextGame) {
       vibrate(75);
       showEventBanner(game.lastEvent.text, "err");
       triggerStageShake();
+    } else if (game.lastEvent.type === "swap") {
+      playTapCue();
+      showEventBanner(game.lastEvent.text, "warn");
     } else if (game.lastEvent.type === "steal") {
       beep(820, 0.14);
       toast(game.lastEvent.text, "warn");
@@ -854,7 +1063,8 @@ function renderGame() {
 
   document.body.classList.toggle("game-drawing", game.phase === "draw");
 
-  document.getElementById("modeActiveBadge").textContent = MODE_NAMES[game.variant] || "Clásico";
+  document.getElementById("modeActiveBadge").textContent =
+    (MODE_NAMES[game.variant] || "Clásico") + (game.isIndividual ? " · Individual" : "");
   const turnBadge = document.getElementById("turnTeamBadge");
   turnBadge.textContent = (drawer && drawer.name !== team.name) ? `${team.name} · ${drawer.name}` : team.name;
   turnBadge.style.background = team.color + "1f";
@@ -993,7 +1203,9 @@ function renderGame() {
     });
   } else if (game.phase === "auction") {
     document.getElementById("phaseTitle").textContent = "Subasta de Trazos";
-    document.getElementById("phaseDesc").textContent = `Gana +${game.pendingSteps * 2} casillas si adivinan dentro del límite.`;
+    document.getElementById("phaseDesc").textContent = game.isIndividual
+      ? `Quien adivine gana +${game.pendingSteps * 2} y el dibujante +${game.pendingSteps} si aciertan dentro del límite.`
+      : `Gana +${game.pendingSteps * 2} casillas si adivinan dentro del límite.`;
     const bidTeam = game.teams[game.auctionTeamIdx];
     document.getElementById("auctionBidBadge").textContent = game.auctionHasBid
       ? `Mejor puja: ${game.auctionBid} trazos (${bidTeam.name})`
@@ -1021,7 +1233,13 @@ function renderGame() {
     if (spCallout) {
       if (spMeta) {
         spCallout.style.display = "block";
-        spCallout.textContent = `${spMeta.label}: ${spMeta.desc}`;
+        if (game.isIndividual && game.specialActive === "all") {
+          spCallout.textContent = "TODOS: ¡Todos compiten! +1 casilla extra al primero que adivine.";
+        } else if (game.isIndividual && game.specialActive === "steal") {
+          spCallout.textContent = "ROBO: Quien adivine avanza y le quita 1 casilla al líder rival.";
+        } else {
+          spCallout.textContent = `${spMeta.label}: ${spMeta.desc}`;
+        }
       } else {
         spCallout.style.display = "none";
       }
@@ -1031,16 +1249,51 @@ function renderGame() {
       : `Esperando a que ${drawerName} mire su palabra en su teléfono...`;
     document.getElementById("btnRevealWord").style.display = canDraw ? "inline-flex" : "none";
   } else if (game.phase === "ready") {
+    const hintMeta = getPublicWordHintMeta(game.currentWord);
+    const lettersLbl = formatLetterCountLabel(hintMeta);
     document.getElementById("phaseTitle").textContent = canDraw ? "Tu palabra secreta" : `${drawerName} está memorizando...`;
     document.getElementById("phaseDesc").textContent = canDraw
       ? "Memorízala antes de iniciar el reloj."
       : "Prepárate para adivinar en cuanto empiece el dibujo.";
     document.getElementById("catBadge").textContent = game.currentWord ? game.currentWord.cat : "Categoría";
-    document.getElementById("wordDisplay").textContent = canDraw && secretWord ? secretWord : "••••••";
+    const readyLettersEl = document.getElementById("readyLettersBadge");
+    if (readyLettersEl) {
+      readyLettersEl.textContent = lettersLbl;
+      readyLettersEl.style.display = lettersLbl ? "inline-flex" : "none";
+    }
+    const wordDisplayEl = document.getElementById("wordDisplay");
+    if (canDraw && secretWord) {
+      wordDisplayEl.textContent = secretWord;
+      wordDisplayEl.removeAttribute("aria-label");
+    } else {
+      wordDisplayEl.innerHTML = hintMeta.letterCount ? renderWordMaskHtml(hintMeta) : "";
+      wordDisplayEl.setAttribute("aria-label", lettersLbl || "Palabra oculta");
+    }
     document.getElementById("btnWildSwap").style.display = canDraw ? "inline-flex" : "none";
     document.getElementById("btnWildSwap").disabled = !team.wildcards.swap || !canDraw;
     document.getElementById("btnStartDrawing").style.display = canDraw ? "inline-flex" : "none";
   } else if (game.phase === "draw") {
+    const hintMeta = getPublicWordHintMeta(game.currentWord);
+    const lettersLbl = formatLetterCountLabel(hintMeta);
+    const hintBar = document.getElementById("drawHintBar");
+    if (hintBar) {
+      if (game.currentWord) {
+        hintBar.style.display = "flex";
+        hintBar.setAttribute("data-letter-count", String(hintMeta.letterCount || 0));
+        const dCat = document.getElementById("drawCatBadge");
+        if (dCat) dCat.textContent = game.currentWord.cat || "Categoría";
+        const dMask = document.getElementById("drawWordMask");
+        if (dMask) dMask.innerHTML = renderWordMaskHtml(hintMeta);
+        const dLen = document.getElementById("drawLettersBadge");
+        if (dLen) {
+          dLen.textContent = lettersLbl || "";
+          dLen.style.display = lettersLbl ? "inline-flex" : "none";
+        }
+      } else {
+        hintBar.style.display = "none";
+      }
+    }
+
     const showCanvas = game.medium === "canvas" || game.medium === "mixed";
     document.getElementById("canvasWrap").style.display = showCanvas ? "block" : "none";
     const offCard = document.getElementById("offlineMediumCard");
@@ -1063,9 +1316,20 @@ function renderGame() {
     document.getElementById("btnWildTime").style.display = canDraw ? "inline-flex" : "none";
     document.getElementById("btnWildTime").disabled = !team.wildcards.time || !canDraw;
 
+    const btnSwapDraw = document.getElementById("btnWildSwapDraw");
+    if (btnSwapDraw) {
+      const canSwapNow = canDraw && !!(team.wildcards && team.wildcards.swap);
+      btnSwapDraw.style.display = canSwapNow ? "inline-flex" : "none";
+      btnSwapDraw.disabled = !canSwapNow || !!game.buzzer;
+    }
+
     const canJudge = canDraw;
-    document.getElementById("btnGuessed").style.display = canJudge ? "inline-flex" : "none";
-    document.getElementById("btnMissed").style.display = canJudge ? "inline-flex" : "none";
+    const btnGuessed = document.getElementById("btnGuessed");
+    const btnMissed = document.getElementById("btnMissed");
+    btnGuessed.style.display = canJudge ? "inline-flex" : "none";
+    btnMissed.style.display = canJudge ? "inline-flex" : "none";
+    btnGuessed.textContent = game.isIndividual ? (game.teams.length > 2 ? "¿Quién adivinó?" : "Adivinó") : "Adivinaron";
+    btnMissed.textContent = game.isIndividual ? "Nadie adivinó" : "Fallaron";
 
     if (typeof syncUndoRedoUI === "function") syncUndoRedoUI();
 
@@ -1219,7 +1483,8 @@ function applyDiceHost(val) {
 
   const picked = game.specialActive === "challenge" ? pickWord("Difícil") : pickWord();
   hostBoardWord = picked.word;
-  game.currentWord = { cat: picked.cat, word: picked.word };
+  game.currentWord = { cat: picked.cat, word: picked.word, ...buildWordHintMeta(picked.word) };
+  game.wordRevision = 0;
   game.strokeLimit = 0;
   game.strokesUsed = 0;
   game.sabotage = null;
@@ -1305,20 +1570,63 @@ function useWildcardHost(type) {
   if (!game) return;
   const team = game.teams[game.turnIdx];
   if (!team || !team.wildcards[type]) return;
-  team.wildcards[type] = false;
-  vibrate(25);
   if (type === "swap") {
-    const picked = game.specialActive === "challenge" ? pickWord("Difícil") : pickWord();
+    if (game.phase !== "ready" && game.phase !== "draw") return;
+    if (game.phase === "draw" && game.buzzer) {
+      toast("Resuelve el buzzer antes de saltar la palabra", "warn");
+      return;
+    }
+    team.wildcards.swap = false;
+    vibrate(25);
+    let picked = game.specialActive === "challenge" ? pickWord("Difícil") : pickWord();
+    for (let i = 0; i < 3 && picked.word === hostBoardWord; i++) {
+      picked = game.specialActive === "challenge" ? pickWord("Difícil") : pickWord();
+    }
     hostBoardWord = picked.word;
-    game.currentWord = { cat: picked.cat, word: picked.word };
-    sendActiveBoardSecretIfMatch();
+    game.currentWord = { cat: picked.cat, word: picked.word, ...buildWordHintMeta(picked.word) };
+    game.wordRevision = (game.wordRevision || 0) + 1;
+
+    if (game.phase === "draw") {
+      forceFinishActiveStroke();
+      clearCanvas(false);
+      clearGuessChat();
+      if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
+      game.strokesUsed = 0;
+      if (game.sabotage && game.sabotage.kind === "onestroke") {
+        game.sabotage.strokeDone = false;
+      }
+      const drawer = getCurrentDrawer();
+      const evText = `${drawer ? drawer.name : team.name} saltó la palabra (comodín)`;
+      game.lastEvent = { id: Date.now(), type: "swap", text: evText };
+      showEventBanner(evText, "warn");
+      // Sync state clearing server secrets BEFORE sending the new drawer-only secret!
+      syncGameState({ clearDrawHistory: true, clearSecrets: true });
+      sendActiveBoardSecretIfMatch();
+      renderGame();
+      if (isMyTurnToDraw()) {
+        lastAnnouncedBoardSecret = hostBoardWord;
+        toast(lanMode ? `Nueva palabra: ${hostBoardWord}` : "Palabra cambiada · Mantén 'Ver palabra'", "ok");
+        flashHoldWordHint();
+      }
+      return;
+    }
+
     toast("Palabra cambiada", "ok");
-  } else if (type === "time") {
+    syncGameState({ clearSecrets: true });
+    sendActiveBoardSecretIfMatch();
+    renderGame();
+    return;
+  }
+
+  if (type === "time") {
+    if (game.phase !== "draw") return;
+    team.wildcards.time = false;
+    vibrate(25);
     game.timeLeft += 15;
     toast("+15 segundos", "ok");
+    renderGame();
+    syncGameState();
   }
-  renderGame();
-  syncGameState();
 }
 
 function toggleBlindPeek() {
@@ -1342,7 +1650,7 @@ function beginDrawingTurnHost() {
   game.strokesUsed = 0;
   game.relayLeft = 10;
   clearGuessChat();
-  clearCanvas(true);
+  clearCanvas(false);
   sendActiveBoardSecretIfMatch();
   renderGame();
   maybeAutoEnterDrawFs();
@@ -1628,25 +1936,9 @@ function resolveBuzzerHost(correct) {
   if (!game || !game.buzzer) return;
   if (correct) {
     const playerName = game.buzzer.playerName;
-    if (game.specialActive === "all") {
-      clearInterval(timerInt);
-      timerInt = null;
-      forceFinishActiveStroke();
-      exitDrawFs();
-      const winnerTeam = game.teams[game.buzzer.teamIdx];
-      winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
-      winnerTeam.hits++;
-      game.buzzer = null;
-      const art = captureToMuseum(true);
-      if (winnerTeam.pos >= game.tiles.length) {
-        triggerVictory(winnerTeam);
-        return;
-      }
-      showTurnSummaryHost(true, `${playerName} (${winnerTeam.name}) +${game.pendingSteps} casillas`, art);
-    } else {
-      game.buzzer = null;
-      finishTurnHost(true, playerName);
-    }
+    const buzzerTeamIdx = game.buzzer.teamIdx;
+    game.buzzer = null;
+    finishTurnHost(true, playerName, buzzerTeamIdx);
   } else {
     const failedTeam = game.buzzer.teamIdx;
     if (!game.buzzerLockoutSec) game.buzzerLockoutSec = {};
@@ -1697,6 +1989,7 @@ function levenshteinDist(a, b) {
 
 function isTeamEligibleToGuess(teamIdx) {
   if (!game) return false;
+  if (game.isIndividual) return teamIdx >= 0 && teamIdx < game.teams.length && teamIdx !== game.turnIdx;
   if (game.specialActive === "all") return true;
   const activeTeam = game.teams && game.teams[game.turnIdx];
   if (activeTeam && Array.isArray(activeTeam.members) && activeTeam.members.length <= 1) return true;
@@ -1749,27 +2042,8 @@ function handleGuessChatHost(clientId, rawText) {
     };
     onGuessChatMessage(hitItem);
     broadcastChat(hitItem);
-
-    if (game.specialActive === "all" && senderTeamIdx >= 0 && game.teams[senderTeamIdx]) {
-      clearInterval(timerInt);
-      timerInt = null;
-      forceFinishActiveStroke();
-      exitDrawFs();
-      const winnerTeam = game.teams[senderTeamIdx];
-      winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
-      winnerTeam.hits++;
-      game.buzzer = null;
-      beep(880, 0.16);
-      vibrate(45);
-      const art = captureToMuseum(true);
-      if (winnerTeam.pos >= game.tiles.length) {
-        triggerVictory(winnerTeam);
-        return;
-      }
-      showTurnSummaryHost(true, `${senderName} (${winnerTeam.name}) +${game.pendingSteps} casillas`, art);
-    } else {
-      finishTurnHost(true, senderName);
-    }
+    game.buzzer = null;
+    finishTurnHost(true, senderName, senderTeamIdx);
     return;
   }
 
@@ -1857,55 +2131,160 @@ function setMuseumGalleryFromSync(list) {
   museumGallery = list.slice(-12);
 }
 
-function finishTurn(guessed) {
-  if (lanMode && !isMyTurnToDraw()) return;
-  if (lanMode && !isLanHost) {
-    sendAction("finish_turn", { guessed });
-    return;
-  }
-  finishTurnHost(guessed);
+function openWhoGuessedModal() {
+  if (!game || !game.isIndividual || game.phase !== "draw") return;
+  const list = document.getElementById("whoGuessedList");
+  const modal = document.getElementById("whoGuessedModal");
+  if (!list || !modal) return;
+  list.innerHTML = game.teams.map((t, idx) => {
+    if (idx === game.turnIdx) return "";
+    return `<button type="button" class="btn btn-block who-guessed-btn" style="border-color:${t.color};box-shadow:0 3px 0 ${t.color}" onclick="pickIndividualGuesser(${idx})">
+      <span class="avatar-chip" style="background:${t.color}">${escapeHtml(t.name.charAt(0).toUpperCase())}</span>
+      <span>${escapeHtml(t.name)}</span>
+    </button>`;
+  }).join("");
+  modal.classList.add("open");
 }
 
-function finishTurnHost(guessed, winnerNote) {
+function closeWhoGuessedModal() {
+  const modal = document.getElementById("whoGuessedModal");
+  if (modal) modal.classList.remove("open");
+}
+
+function pickIndividualGuesser(idx) {
+  closeWhoGuessedModal();
+  finishTurn(true, idx);
+}
+
+function finishTurn(guessed, guesserTeamIdx) {
+  if (lanMode && !isMyTurnToDraw()) return;
+  if (guessed && game && game.isIndividual && typeof guesserTeamIdx !== "number") {
+    if (game.teams.length === 2) {
+      guesserTeamIdx = 1 - game.turnIdx;
+    } else {
+      openWhoGuessedModal();
+      return;
+    }
+  }
+  const safeIdx = typeof guesserTeamIdx === "number" ? guesserTeamIdx : -1;
+  if (lanMode && !isLanHost) {
+    sendAction("finish_turn", { guessed: !!guessed, guesserTeamIdx: safeIdx });
+    return;
+  }
+  const gName = (safeIdx >= 0 && game && game.teams[safeIdx]) ? game.teams[safeIdx].name : "";
+  finishTurnHost(!!guessed, gName, safeIdx);
+}
+
+function finishTurnHost(guessed, winnerNote, guesserTeamIdx = -1) {
   if (!game || game.phase !== "draw") return;
   clearInterval(timerInt);
   timerInt = null;
   forceFinishActiveStroke();
   exitDrawFs();
+  game.buzzer = null;
+  closeWhoGuessedModal();
   const art = captureToMuseum(guessed);
 
   const team = game.teams[game.turnIdx];
-  let detail = `${team.name} no avanzó este turno`;
+  let detail = game.isIndividual ? "Nadie adivinó este turno" : `${team.name} no avanzó este turno`;
 
   if (guessed) {
     beep(880, 0.16);
     vibrate(40);
-    const mult = game.variant === "auction" ? 2 : 1;
-    let bonus = 0;
-    if (game.specialActive === "flash") bonus = 1;
-    else if (game.specialActive === "challenge") bonus = 2;
-    const totalGain = (game.pendingSteps * mult) + bonus;
 
-    team.pos = Math.min(game.tiles.length, team.pos + totalGain);
-    team.hits++;
-    detail = `${team.name} +${totalGain} ${totalGain === 1 ? "casilla" : "casillas"}` + (winnerNote ? ` · Adivinó ${winnerNote}` : "");
+    if (game.isIndividual) {
+      const gIdx = (guesserTeamIdx >= 0 && guesserTeamIdx < game.teams.length && guesserTeamIdx !== game.turnIdx)
+        ? guesserTeamIdx
+        : (game.teams.length === 2 ? 1 - game.turnIdx : -1);
+      if (gIdx >= 0) {
+        const steps = game.pendingSteps || 1;
+        let bonus = 0;
+        if (game.specialActive === "flash") bonus = 1;
+        else if (game.specialActive === "challenge") bonus = 2;
+        else if (game.specialActive === "all") bonus = 1;
+        const guesserGain = game.variant === "auction" ? (steps * 2) + bonus : (steps + bonus);
+        const drawerGain = game.variant === "auction" ? steps : Math.max(1, Math.floor(guesserGain / 2));
 
-    if (game.specialActive === "steal") {
-      let victim = null;
-      game.teams.forEach((other, idx) => {
-        if (idx === game.turnIdx || other.pos <= 0) return;
-        if (!victim || other.pos > victim.pos) victim = other;
-      });
-      if (victim) {
-        victim.pos = Math.max(0, victim.pos - 1);
-        detail += ` · ¡ROBO -1 a ${victim.name}!`;
-        game.lastEvent = { id: Date.now(), type: "steal", text: `¡ROBO! ${team.name} le quitó 1 casilla a ${victim.name}` };
+        const guesserTeam = game.teams[gIdx];
+        const drawerTeam = game.teams[game.turnIdx];
+        guesserTeam.pos = Math.min(game.tiles.length, guesserTeam.pos + guesserGain);
+        guesserTeam.hits++;
+        drawerTeam.pos = Math.min(game.tiles.length, drawerTeam.pos + drawerGain);
+        drawerTeam.hits++;
+        detail = `${winnerNote || guesserTeam.name} +${guesserGain} · ${drawerTeam.name} (dibujo) +${drawerGain} casillas`;
+
+        if (game.specialActive === "steal") {
+          let victim = null;
+          game.teams.forEach((other, idx) => {
+            if (idx === gIdx || other.pos <= 0) return;
+            if (!victim || other.pos > victim.pos) victim = other;
+          });
+          if (victim) {
+            victim.pos = Math.max(0, victim.pos - 1);
+            detail += ` · ¡ROBO -1 a ${victim.name}!`;
+            game.lastEvent = { id: Date.now(), type: "steal", text: `¡ROBO! ${guesserTeam.name} le quitó 1 casilla a ${victim.name}` };
+          }
+        }
+
+        if (guesserTeam.pos >= game.tiles.length) {
+          triggerVictory(guesserTeam);
+          return;
+        }
+        if (drawerTeam.pos >= game.tiles.length) {
+          triggerVictory(drawerTeam);
+          return;
+        }
+      } else {
+        const mult = game.variant === "auction" ? 2 : 1;
+        let bonus = 0;
+        if (game.specialActive === "flash") bonus = 1;
+        else if (game.specialActive === "challenge") bonus = 2;
+        const totalGain = (game.pendingSteps * mult) + bonus;
+        team.pos = Math.min(game.tiles.length, team.pos + totalGain);
+        team.hits++;
+        detail = `${team.name} +${totalGain} ${totalGain === 1 ? "casilla" : "casillas"}`;
+        if (team.pos >= game.tiles.length) {
+          triggerVictory(team);
+          return;
+        }
       }
-    }
+    } else if (game.specialActive === "all" && guesserTeamIdx >= 0 && game.teams[guesserTeamIdx]) {
+      const winnerTeam = game.teams[guesserTeamIdx];
+      winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
+      winnerTeam.hits++;
+      detail = `${winnerNote || winnerTeam.name} (${winnerTeam.name}) +${game.pendingSteps} ${game.pendingSteps === 1 ? "casilla" : "casillas"}`;
+      if (winnerTeam.pos >= game.tiles.length) {
+        triggerVictory(winnerTeam);
+        return;
+      }
+    } else {
+      const mult = game.variant === "auction" ? 2 : 1;
+      let bonus = 0;
+      if (game.specialActive === "flash") bonus = 1;
+      else if (game.specialActive === "challenge") bonus = 2;
+      const totalGain = (game.pendingSteps * mult) + bonus;
 
-    if (team.pos >= game.tiles.length) {
-      triggerVictory(team);
-      return;
+      team.pos = Math.min(game.tiles.length, team.pos + totalGain);
+      team.hits++;
+      detail = `${team.name} +${totalGain} ${totalGain === 1 ? "casilla" : "casillas"}` + (winnerNote ? ` · Adivinó ${winnerNote}` : "");
+
+      if (game.specialActive === "steal") {
+        let victim = null;
+        game.teams.forEach((other, idx) => {
+          if (idx === game.turnIdx || other.pos <= 0) return;
+          if (!victim || other.pos > victim.pos) victim = other;
+        });
+        if (victim) {
+          victim.pos = Math.max(0, victim.pos - 1);
+          detail += ` · ¡ROBO -1 a ${victim.name}!`;
+          game.lastEvent = { id: Date.now(), type: "steal", text: `¡ROBO! ${team.name} le quitó 1 casilla a ${victim.name}` };
+        }
+      }
+
+      if (team.pos >= game.tiles.length) {
+        triggerVictory(team);
+        return;
+      }
     }
   } else {
     beep(280, 0.2);
@@ -1969,14 +2348,18 @@ function advanceToNextTurn() {
   game.buzzerLockoutSec = {};
   game.strokeLimit = 0;
   game.strokesUsed = 0;
+  game.wordRevision = 0;
   game.diceRolling = false;
+  game.diceLocked = false;
   game.diceDisplay = "?";
   game.turnSummary = null;
   hostBoardWord = "";
   myLanSecret = null;
   lastAutoFsKey = "";
+  lastAnnouncedBoardSecret = "";
+  closeWhoGuessedModal();
   clearGuessChat();
-  clearCanvas(true);
+  clearCanvas(false);
   renderGame();
   syncGameState({ clearDrawHistory: true, clearSecrets: true });
 }
@@ -2186,11 +2569,23 @@ window.addEventListener("drawdle:back", handleHardwareBack);
 /* ===================== EL IMPOSTOR (ARTISTA FALSO) ===================== */
 function startImpostorGame() {
   stopAllGameTimers();
+  stopConfetti();
+  forceFinishActiveStroke();
+  exitDrawFs();
+  closeWhoGuessedModal();
+  const sumOv = document.getElementById("turnSummaryOverlay");
+  if (sumOv) sumOv.classList.remove("open");
+  document.body.classList.remove("game-drawing");
   game = null; // Mode isolation!
   clearCanvas(false);
 
+  const impMode = (lanMode && isLanHost) ? "lan" : "local";
+  setupMode = impMode;
+  lastImpTurnKey = "";
+  myLanSecret = null;
+
   let players = [];
-  if (setupMode === "lan") {
+  if (impMode === "lan") {
     players = lobbyPlayers
       .filter((p) => p.team !== -1)
       .map((p, idx) => ({
@@ -2217,15 +2612,21 @@ function startImpostorGame() {
   const impostorIdx = Math.floor(Math.random() * players.length);
   hostImpWord = wordObj.word;
   hostImpImpostorId = players[impostorIdx].id;
+  const impImgEl = document.getElementById("impFinalImg");
+  if (impImgEl) {
+    impImgEl.removeAttribute("src");
+    impImgEl.style.display = "none";
+  }
   resetImpCanvasLocal();
 
   imp = {
-    mode: setupMode,
+    matchId: "imp_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+    mode: impMode,
     players,
-    impostorId: setupMode === "local" ? hostImpImpostorId : null,
-    word: setupMode === "local" ? hostImpWord : null,
+    impostorId: impMode === "local" ? hostImpImpostorId : null,
+    word: impMode === "local" ? hostImpWord : null,
     cat: wordObj.cat,
-    phase: setupMode === "lan" ? "draw" : "reveal",
+    phase: impMode === "lan" ? "draw" : "reveal",
     revealIdx: 0,
     localVoteIdx: 0,
     round: 1,
@@ -2235,10 +2636,11 @@ function startImpostorGame() {
 
   showScreen("scrImpostor");
   syncImpostorState({ clearDrawHistory: true, clearImpHistory: true, clearSecrets: true });
-  if (setupMode === "lan") {
+  if (impMode === "lan") {
     players.forEach((p) => sendImpostorSecretTo(p.id));
   }
   renderImpostor();
+  if (imp.phase === "draw") resizeImpCanvas(true);
 }
 
 function syncImpostorState(opts = {}) {
@@ -2247,11 +2649,37 @@ function syncImpostorState(opts = {}) {
 }
 
 function applyRemoteImpostorState(nextImp) {
+  const prevImp = imp;
+  const isNewMatch = !prevImp
+    || (nextImp.matchId && nextImp.matchId !== prevImp.matchId)
+    || (prevImp.phase === "result" && nextImp.phase === "draw");
+
+  if (isNewMatch) {
+    stopConfetti();
+    forceFinishActiveStroke();
+    exitDrawFs();
+    closeWhoGuessedModal();
+    const sumOv = document.getElementById("turnSummaryOverlay");
+    if (sumOv) sumOv.classList.remove("open");
+    document.body.classList.remove("game-drawing");
+    game = null;
+    lastImpTurnKey = "";
+    resetImpCanvasLocal();
+    const impImgEl = document.getElementById("impFinalImg");
+    if (impImgEl) {
+      impImgEl.removeAttribute("src");
+      impImgEl.style.display = "none";
+    }
+  }
+
   imp = nextImp;
   if (!document.getElementById("scrImpostor").classList.contains("active")) {
     showScreen("scrImpostor");
   }
   renderImpostor();
+  if (isNewMatch && imp.phase === "draw") {
+    resizeImpCanvas(true);
+  }
 
   const cur = imp.players[imp.turnIdx];
   const key = `${imp.phase}_${imp.round}_${imp.turnIdx}_${cur ? cur.id : ""}`;
