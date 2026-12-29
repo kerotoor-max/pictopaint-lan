@@ -1,0 +1,13 @@
+<svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo Drawdle">
+  <rect width="120" height="120" rx="26" fill="#F8FAFC"/>
+  <path d="M120 0V120H0L120 0Z" fill="#E0F2FE" fill-opacity="0.6"/>
+  <path d="M44 26H62C80 26 93 38 95 54L79 66C78 52 71 44 60 44H44V26Z" fill="#38BDF8"/>
+  <path d="M95 54C97 76 83 94 61 94H44V76H60C72 76 80 68 79 56L95 54Z" fill="#10B981"/>
+  <circle cx="60" cy="60" r="10.5" fill="#F43F5E"/>
+  <path d="M29 33L37 29V37H29V33Z" fill="#0F172A"/>
+  <path d="M27 39H39L41 47H25L27 39Z" fill="#0F172A"/>
+  <rect x="24" y="49" width="18" height="39" rx="3" fill="#0F172A"/>
+  <rect x="26" y="90" width="14" height="6" rx="2.5" fill="#0F172A"/>
+  <path d="M95 16L97.4 22.6L104 25L97.4 27.4L95 34L92.6 27.4L86 25L92.6 22.6L95 16Z" fill="#F59E0B"/>
+  <path d="M104 34L105.2 37.3L108.5 38.5L105.2 39.7L104 43L102.8 39.7L99.5 38.5L102.8 37.3L104 34Z" fill="#F59E0B"/>
+</svg>

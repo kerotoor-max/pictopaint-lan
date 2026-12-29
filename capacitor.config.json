@@ -1,6 +1,6 @@
 {
   "appId": "com.pictopaint.app",
-  "appName": "Pictopaint",
+  "appName": "Drawdle",
   "webDir": "www",
   "server": {
     "androidScheme": "http",
