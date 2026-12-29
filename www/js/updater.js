@@ -1,5 +1,5 @@
 /* ===================== IN-APP APK UPDATER UI (100% OFFLINE-SAFE) ===================== */
-const FALLBACK_APP_VERSION = "1.2.0";
+const FALLBACK_APP_VERSION = "1.2.1";
 let latestUpdateInfo = null;
 let updateDownloading = false;
 let updateListenerRegistered = false;
