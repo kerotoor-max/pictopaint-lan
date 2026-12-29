@@ -1,5 +1,5 @@
 /* ===================== IN-APP APK, PLAY STORE & iOS/WEB PWA UPDATER (MANDATORY, ANTI-BYPASS) ===================== */
-const FALLBACK_APP_VERSION = "1.3.2";
+const FALLBACK_APP_VERSION = "1.3.3";
 const GITHUB_REPO_SLUG = "kerotoor-max/pictopaint-lan";
 const GITHUB_LATEST_APK_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/Drawdle.apk`;
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.tskt.drawdle";

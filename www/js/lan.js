@@ -654,7 +654,7 @@ function clearRoomSecrets() {
 
 function broadcastState(stateObj, opts = {}) {
   if (!lanMode || !isLanHost) return;
-  const appVersion = typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.2";
+  const appVersion = typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.3";
   const nextState = (stateObj && typeof stateObj === "object") ? { ...stateObj, appVersion } : stateObj;
   sendWs({
     type: "state",
@@ -774,7 +774,7 @@ function connectWs(ip, port) {
         name: getMyName(),
         isHost: isLanHost,
         isTv: isTvMode,
-        appVersion: typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.2"
+        appVersion: typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.3"
       });
 
       if (isLanHost) {
