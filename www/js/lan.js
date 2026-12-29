@@ -1218,6 +1218,7 @@ async function teardownLan() {
   myLanSecret = null;
   if (typeof stopAllGameTimers === "function") stopAllGameTimers();
   if (typeof clearGuessChat === "function") clearGuessChat();
+  if (typeof lastAutoFsKey !== "undefined") lastAutoFsKey = "";
 
   if (isLanHost && netTransport === "lan") {
     const pl = getPlugin();

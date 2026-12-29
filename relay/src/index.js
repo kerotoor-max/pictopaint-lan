@@ -128,6 +128,24 @@ function renderInvitePage(rawCode) {
       transform: translateY(2px);
       box-shadow: 0 2px 0 #059669;
     }
+    .btn-secondary {
+      display: inline-block;
+      width: 100%;
+      margin-top: 10px;
+      text-decoration: none;
+      border: 2px solid #0F172A;
+      border-radius: 14px;
+      background: #FFFFFF;
+      color: #0F172A;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 10px 16px;
+      box-shadow: 0 3px 0 #CBD5E1;
+    }
+    .btn-secondary:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #CBD5E1;
+    }
     .hint {
       margin: 18px 0 0;
       font-size: 14px;
@@ -153,6 +171,7 @@ function renderInvitePage(rawCode) {
     <div class="brand">Sala Privada Online</div>
     <h1>Drawdle</h1>
     ${codeBlock}
+    <a class="btn-secondary" href="https://github.com/kerotoor-max/pictopaint-lan/releases/latest/download/Drawdle.apk" target="_blank" rel="noopener noreferrer">Instalar APK (Android)</a>
     <div class="footer">powered by tskt</div>
   </main>
   <script>
