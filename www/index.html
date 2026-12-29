@@ -15,19 +15,50 @@
 <div id="splashOverlay" class="splash-overlay" role="dialog" aria-label="Iniciando Drawdle" onclick="dismissIntroSplash()">
   <div class="splash-content">
     <svg class="splash-logo-svg" viewBox="0 0 120 120" fill="none" aria-label="Logo Drawdle">
-      <rect class="sp-bg" width="120" height="120" rx="28" fill="#F8FAFC"/>
-      <path class="sp-sheen" d="M120 0V120H0L120 0Z" fill="#E0F2FE" fill-opacity="0.72"/>
-      <path class="sp-arc-cyan" d="M44 26H62C80 26 93 38 95 54L79 66C78 52 71 44 60 44H44V26Z" fill="#38BDF8"/>
-      <path class="sp-arc-green" d="M95 54C97 76 83 94 61 94H44V76H60C72 76 80 68 79 56L95 54Z" fill="#10B981"/>
-      <circle class="sp-dot" cx="60" cy="60" r="10.5" fill="#F43F5E"/>
-      <g class="sp-pencil">
-        <path d="M29 33L37 29V37H29V33Z" fill="#0F172A"/>
-        <path d="M27 39H39L41 47H25L27 39Z" fill="#0F172A"/>
-        <rect x="24" y="49" width="18" height="39" rx="3" fill="#0F172A"/>
-        <rect x="26" y="90" width="14" height="6" rx="2.5" fill="#0F172A"/>
+      <defs>
+        <linearGradient id="spBgGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#1E293B"/>
+          <stop offset="100%" stop-color="#0F172A"/>
+        </linearGradient>
+        <radialGradient id="spGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(26 22) rotate(45) scale(86)">
+          <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+        </radialGradient>
+        <pattern id="spDots" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+          <circle cx="6" cy="6" r="0.85" fill="#94A3B8" fill-opacity="0.12"/>
+        </pattern>
+        <linearGradient id="spBarrelGrad" x1="23" y1="46" x2="41" y2="46" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFFFFF"/>
+          <stop offset="55%" stop-color="#F1F5F9"/>
+          <stop offset="100%" stop-color="#CBD5E1"/>
+        </linearGradient>
+        <linearGradient id="spBowlGrad" x1="53" y1="24" x2="88" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#38BDF8"/>
+          <stop offset="52%" stop-color="#14B8A6"/>
+          <stop offset="100%" stop-color="#10B981"/>
+        </linearGradient>
+        <linearGradient id="spDotGrad" x1="52" y1="50" x2="70" y2="70" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FB7185"/>
+          <stop offset="100%" stop-color="#F43F5E"/>
+        </linearGradient>
+      </defs>
+      <rect width="120" height="120" rx="28" fill="url(#spBgGrad)"/>
+      <rect width="120" height="120" rx="28" fill="url(#spGlow)"/>
+      <rect width="120" height="120" rx="28" fill="url(#spDots)"/>
+      <g transform="translate(-1.5 2)">
+        <g class="sp-pencil">
+          <path d="M28 34V28.5L36.5 24V34Z" fill="#38BDF8"/>
+          <path d="M25.5 44L27.5 36H36.5L38.5 44Z" fill="#CBD5E1"/>
+          <rect x="23" y="46" width="18" height="41" rx="4.5" fill="url(#spBarrelGrad)"/>
+          <rect x="25.5" y="51" width="3" height="31" rx="1.5" fill="#FFFFFF" opacity="0.9"/>
+          <rect x="25.5" y="89" width="13" height="7" rx="3.5" fill="#94A3B8"/>
+        </g>
+        <path class="sp-bowl-draw" d="M53.5 32.5H62A27.5 27.5 0 0 1 62 87.5H53.5" stroke="url(#spBowlGrad)" stroke-width="17" stroke-linecap="round" fill="none"/>
+        <circle class="sp-dot" cx="61" cy="60" r="10.5" fill="url(#spDotGrad)"/>
+        <circle class="sp-dot" cx="57.5" cy="56.5" r="2.6" fill="#FFFFFF" opacity="0.34"/>
+        <path class="sp-spark-1" d="M95 14.5L97.1 20.9L103.5 23L97.1 25.1L95 31.5L92.9 25.1L86.5 23L92.9 20.9Z" fill="#FBBF24"/>
+        <circle class="sp-spark-2" cx="101.5" cy="34.5" r="2.4" fill="#FBBF24"/>
       </g>
-      <path class="sp-spark-1" d="M95 16L97.4 22.6L104 25L97.4 27.4L95 34L92.6 27.4L86 25L92.6 22.6L95 16Z" fill="#F59E0B"/>
-      <path class="sp-spark-2" d="M104 34L105.2 37.3L108.5 38.5L105.2 39.7L104 43L102.8 39.7L99.5 38.5L102.8 37.3L104 34Z" fill="#F59E0B"/>
     </svg>
     <div class="splash-wordmark">Drawdle<span class="brand-dot">.</span></div>
     <div class="splash-sub">powered by tskt</div>
@@ -61,19 +92,61 @@
 
   <div class="hero-brand">
     <svg class="logo-svg" viewBox="0 0 120 120" fill="none" aria-label="Logo Drawdle">
-      <rect width="120" height="120" rx="26" fill="#F8FAFC"/>
-      <path d="M120 0V120H0L120 0Z" fill="#E0F2FE" fill-opacity="0.6"/>
-      <path d="M44 26H62C80 26 93 38 95 54L79 66C78 52 71 44 60 44H44V26Z" fill="#38BDF8"/>
-      <path d="M95 54C97 76 83 94 61 94H44V76H60C72 76 80 68 79 56L95 54Z" fill="#10B981"/>
-      <circle cx="60" cy="60" r="10.5" fill="#F43F5E"/>
-      <path d="M29 33L37 29V37H29V33Z" fill="#0F172A"/>
-      <path d="M27 39H39L41 47H25L27 39Z" fill="#0F172A"/>
-      <rect x="24" y="49" width="18" height="39" rx="3" fill="#0F172A"/>
-      <rect x="26" y="90" width="14" height="6" rx="2.5" fill="#0F172A"/>
-      <path class="logo-spark" d="M95 16L97.4 22.6L104 25L97.4 27.4L95 34L92.6 27.4L86 25L92.6 22.6L95 16Z" fill="#F59E0B"/>
-      <path d="M104 34L105.2 37.3L108.5 38.5L105.2 39.7L104 43L102.8 39.7L99.5 38.5L102.8 37.3L104 34Z" fill="#F59E0B"/>
+      <defs>
+        <linearGradient id="hmBgGrad" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#1E293B"/>
+          <stop offset="100%" stop-color="#0F172A"/>
+        </linearGradient>
+        <radialGradient id="hmGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(26 22) rotate(45) scale(86)">
+          <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+        </radialGradient>
+        <pattern id="hmDots" x="0" y="0" width="12" height="12" patternUnits="userSpaceOnUse">
+          <circle cx="6" cy="6" r="0.85" fill="#94A3B8" fill-opacity="0.12"/>
+        </pattern>
+        <linearGradient id="hmBarrelGrad" x1="23" y1="46" x2="41" y2="46" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFFFFF"/>
+          <stop offset="55%" stop-color="#F1F5F9"/>
+          <stop offset="100%" stop-color="#CBD5E1"/>
+        </linearGradient>
+        <linearGradient id="hmBowlGrad" x1="53" y1="24" x2="88" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#38BDF8"/>
+          <stop offset="52%" stop-color="#14B8A6"/>
+          <stop offset="100%" stop-color="#10B981"/>
+        </linearGradient>
+        <linearGradient id="hmDotGrad" x1="52" y1="50" x2="70" y2="70" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FB7185"/>
+          <stop offset="100%" stop-color="#F43F5E"/>
+        </linearGradient>
+      </defs>
+      <rect width="120" height="120" rx="28" fill="url(#hmBgGrad)"/>
+      <rect width="120" height="120" rx="28" fill="url(#hmGlow)"/>
+      <rect width="120" height="120" rx="28" fill="url(#hmDots)"/>
+      <g transform="translate(-1.5 2)">
+        <path d="M28 34V28.5L36.5 24V34Z" fill="#38BDF8"/>
+        <path d="M25.5 44L27.5 36H36.5L38.5 44Z" fill="#CBD5E1"/>
+        <rect x="23" y="46" width="18" height="41" rx="4.5" fill="url(#hmBarrelGrad)"/>
+        <rect x="25.5" y="51" width="3" height="31" rx="1.5" fill="#FFFFFF" opacity="0.9"/>
+        <rect x="25.5" y="89" width="13" height="7" rx="3.5" fill="#94A3B8"/>
+        <path d="M53.5 32.5H62A27.5 27.5 0 0 1 62 87.5H53.5" stroke="url(#hmBowlGrad)" stroke-width="17" stroke-linecap="round" fill="none"/>
+        <circle cx="61" cy="60" r="10.5" fill="url(#hmDotGrad)"/>
+        <circle cx="57.5" cy="56.5" r="2.6" fill="#FFFFFF" opacity="0.34"/>
+        <path class="logo-spark" d="M95 14.5L97.1 20.9L103.5 23L97.1 25.1L95 31.5L92.9 25.1L86.5 23L92.9 20.9Z" fill="#FBBF24"/>
+        <circle cx="101.5" cy="34.5" r="2.4" fill="#FBBF24"/>
+      </g>
     </svg>
-    <h1 class="brand-title">Drawdle<span class="brand-dot">.</span></h1>
+    <div class="brand-wordmark-wrap">
+      <h1 class="brand-title">Drawdle<span class="brand-dot">.</span></h1>
+      <svg class="brand-stroke" viewBox="0 0 148 12" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="hmStrokeGrad" x1="0" y1="6" x2="148" y2="6" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0EA5E9"/>
+            <stop offset="100%" stop-color="#10B981"/>
+          </linearGradient>
+        </defs>
+        <path d="M4 8.5C38 2.5 104 2.5 144 7.5" stroke="url(#hmStrokeGrad)" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </div>
     <p class="hero-tagline">Dibuja, sabotea y descubre al impostor en el mismo cuarto, sin internet.</p>
   </div>
 
@@ -82,36 +155,50 @@
       <div class="action-icon coral">
         <svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
       </div>
-      <div>
+      <div class="action-body">
         <div class="action-title">Sala LAN (Varios Teléfonos)</div>
         <div class="action-sub">Conecta por QR sin internet ni descargas</div>
       </div>
+      <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
 
     <button type="button" class="action-tile tile-rise" style="animation-delay:0.11s" onclick="openSetup('local')">
       <div class="action-icon cyan">
         <svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
       </div>
-      <div>
+      <div class="action-body">
         <div class="action-title">Un Solo Teléfono</div>
         <div class="action-sub">Modo pasa y juega en los 5 modos</div>
       </div>
+      <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
 
     <button type="button" class="action-tile tile-rise" style="animation-delay:0.17s" onclick="openWordsModal()">
-      <div class="action-icon slate">
+      <div class="action-icon amber">
         <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       </div>
-      <div>
+      <div class="action-body">
         <div class="action-title">Banco de Palabras (<span id="wordCountBadge">0</span>)</div>
         <div class="action-sub">Paquetes, búsqueda, JSON e IA opcional</div>
       </div>
+      <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
+  </div>
+
+  <div class="home-modes-strip tile-rise" style="animation-delay:0.22s" aria-label="Modos de juego incluidos">
+    <span class="home-modes-label">5 modos incluidos</span>
+    <div class="home-modes-pills">
+      <span class="mini-mode-pill cyan">Clásico</span>
+      <span class="mini-mode-pill coral">El Impostor</span>
+      <span class="mini-mode-pill purp">A Ciegas</span>
+      <span class="mini-mode-pill amber">Subasta</span>
+      <span class="mini-mode-pill emerald">Relevos 10s</span>
+    </div>
   </div>
 
   <div class="home-footer-stack">
     <div class="version-bar">
-      <span id="appVersionBadge" class="badge neutral">v1.2.0</span>
+      <span id="appVersionBadge" class="badge neutral">v1.2.1</span>
       <button type="button" id="btnCheckUpdate" class="btn btn-sm btn-ghost" style="display:none" onclick="openUpdateModal()">Buscar actualización</button>
     </div>
     <div class="powered-footer">powered by tskt</div>
@@ -230,25 +317,56 @@
     <span class="micro-label">Reglas</span>
     <h3>Modo de Juego</h3>
     <div class="mode-grid" id="modeGrid">
-      <button type="button" class="mode-opt selected" data-mode="classic" onclick="selectGameMode('classic', this)">
-        <div class="mode-opt-head"><strong>Clásico</strong><span class="mode-pill-dot"></span></div>
-        <span>Tablero, dado, casillas especiales y sabotajes.</span>
+      <button type="button" class="mode-opt mode-opt-featured selected" data-mode="classic" onclick="selectGameMode('classic', this)">
+        <div class="mode-opt-head">
+          <div class="mode-opt-title">
+            <svg class="mode-ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <strong>Clásico</strong>
+            <span class="mode-tag">Principal</span>
+          </div>
+          <span class="mode-pill-dot"></span>
+        </div>
+        <span>Tablero serpenteante, dado, casillas especiales y sabotajes en vivo.</span>
       </button>
       <button type="button" class="mode-opt" data-mode="impostor" onclick="selectGameMode('impostor', this)">
-        <div class="mode-opt-head"><strong>El Impostor</strong><span class="mode-pill-dot"></span></div>
-        <span>1 artista falso sin palabra. 1 trazo por turno y votación.</span>
+        <div class="mode-opt-head">
+          <div class="mode-opt-title">
+            <svg class="mode-ic" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            <strong>El Impostor</strong>
+          </div>
+          <span class="mode-pill-dot"></span>
+        </div>
+        <span>1 artista falso sin palabra. 1 trazo y votación.</span>
       </button>
       <button type="button" class="mode-opt" data-mode="blind" onclick="selectGameMode('blind', this)">
-        <div class="mode-opt-head"><strong>A Ciegas</strong><span class="mode-pill-dot"></span></div>
-        <span>El dibujante no ve sus trazos; los demás sí en vivo.</span>
+        <div class="mode-opt-head">
+          <div class="mode-opt-title">
+            <svg class="mode-ic" viewBox="0 0 24 24"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.06"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            <strong>A Ciegas</strong>
+          </div>
+          <span class="mode-pill-dot"></span>
+        </div>
+        <span>El dibujante no ve sus trazos; los demás sí.</span>
       </button>
       <button type="button" class="mode-opt" data-mode="auction" onclick="selectGameMode('auction', this)">
-        <div class="mode-opt-head"><strong>Subasta</strong><span class="mode-pill-dot"></span></div>
-        <span>Apuestan trazos. Gana doble o cede puntos al rival.</span>
+        <div class="mode-opt-head">
+          <div class="mode-opt-title">
+            <svg class="mode-ic" viewBox="0 0 24 24"><path d="M14 13l-8.5 8.5a2.12 2.12 0 1 1-3-3L11 10"/><path d="M16 16l6-6"/><path d="M8 8l6-6"/><path d="M9 7l8 8"/></svg>
+            <strong>Subasta</strong>
+          </div>
+          <span class="mode-pill-dot"></span>
+        </div>
+        <span>Apuestan trazos. Doble avance o cede puntos.</span>
       </button>
       <button type="button" class="mode-opt" data-mode="relay" onclick="selectGameMode('relay', this)">
-        <div class="mode-opt-head"><strong>Relevos 10s</strong><span class="mode-pill-dot"></span></div>
-        <span>Cada 10s el lienzo pasa al siguiente compañero.</span>
+        <div class="mode-opt-head">
+          <div class="mode-opt-title">
+            <svg class="mode-ic" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <strong>Relevos 10s</strong>
+          </div>
+          <span class="mode-pill-dot"></span>
+        </div>
+        <span>Cada 10s el lienzo pasa al compañero.</span>
       </button>
     </div>
   </div>
@@ -256,24 +374,26 @@
   <div id="classicSetupBox" class="col">
     <div class="card col">
       <div class="row between setup-row">
-        <label for="cfgTeams" style="font-weight:700;font-size:0.88rem">Equipos</label>
-        <select id="cfgTeams" class="setup-select" onchange="onLocalTeamCountChange()">
-          <option value="2">2 Equipos (1v1)</option>
-          <option value="3">3 Equipos</option>
-          <option value="4">4 Equipos</option>
-        </select>
+        <span style="font-weight:700;font-size:0.88rem">Equipos</span>
+        <input type="hidden" id="cfgTeams" value="2">
+        <div class="seg-group" data-target="cfgTeams" role="group" aria-label="Número de equipos">
+          <button type="button" class="seg-btn active" data-val="2" onclick="setSetupSegment('cfgTeams', 2)">2</button>
+          <button type="button" class="seg-btn" data-val="3" onclick="setSetupSegment('cfgTeams', 3)">3</button>
+          <button type="button" class="seg-btn" data-val="4" onclick="setSetupSegment('cfgTeams', 4)">4</button>
+        </div>
       </div>
       <div id="teamInputs" class="col"></div>
     </div>
 
     <div class="card col">
       <div class="row between setup-row">
-        <label for="cfgTiles" style="font-weight:700;font-size:0.86rem">Casillas</label>
-        <select id="cfgTiles" class="setup-select">
-          <option value="15">15 (Rápida)</option>
-          <option value="25" selected>25 (Estándar)</option>
-          <option value="35">35 (Larga)</option>
-        </select>
+        <span style="font-weight:700;font-size:0.86rem">Casillas</span>
+        <input type="hidden" id="cfgTiles" value="25">
+        <div class="seg-group" data-target="cfgTiles" role="group" aria-label="Casillas del tablero">
+          <button type="button" class="seg-btn" data-val="15" onclick="setSetupSegment('cfgTiles', 15)">15</button>
+          <button type="button" class="seg-btn active" data-val="25" onclick="setSetupSegment('cfgTiles', 25)">25</button>
+          <button type="button" class="seg-btn" data-val="35" onclick="setSetupSegment('cfgTiles', 35)">35</button>
+        </div>
       </div>
       <div class="row between setup-row">
         <label for="cfgDice" style="font-weight:700;font-size:0.86rem">Dado</label>
@@ -293,12 +413,13 @@
         </select>
       </div>
       <div class="row between setup-row">
-        <label for="cfgTime" style="font-weight:700;font-size:0.86rem">Tiempo turno</label>
-        <select id="cfgTime" class="setup-select">
-          <option value="45">45 seg</option>
-          <option value="60" selected>60 seg</option>
-          <option value="90">90 seg</option>
-        </select>
+        <span style="font-weight:700;font-size:0.86rem">Tiempo turno</span>
+        <input type="hidden" id="cfgTime" value="60">
+        <div class="seg-group" data-target="cfgTime" role="group" aria-label="Tiempo por turno">
+          <button type="button" class="seg-btn" data-val="45" onclick="setSetupSegment('cfgTime', 45)">45s</button>
+          <button type="button" class="seg-btn active" data-val="60" onclick="setSetupSegment('cfgTime', 60)">60s</button>
+          <button type="button" class="seg-btn" data-val="90" onclick="setSetupSegment('cfgTime', 90)">90s</button>
+        </div>
       </div>
     </div>
   </div>

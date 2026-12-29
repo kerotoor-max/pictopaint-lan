@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC_ICON = ROOT / "native" / "icon.png"
+SRC_MONO = ROOT / "native" / "icon-monochrome.png"
 RES_DIR = ROOT / "android" / "app" / "src" / "main" / "res"
 
 ADAPTIVE_SIZES = {
@@ -60,7 +61,7 @@ def make_circle_mask(size: int) -> Image.Image:
 
 
 def make_monochrome(full_sq: Image.Image) -> Image.Image:
-    """Create Material You monochrome silhouette (solid white mark on transparent canvas)."""
+    """Fallback Material You monochrome silhouette if vector-rendered monochrome PNG is absent."""
     mono = Image.new("RGBA", full_sq.size, (0, 0, 0, 0))
     src = full_sq.load()
     dst = mono.load()
@@ -68,7 +69,6 @@ def make_monochrome(full_sq: Image.Image) -> Image.Image:
     for y in range(h):
         for x in range(w):
             r, g, b, a = src[x, y]
-            # Background is pale #F8FAFC / diagonal #E0F2FE; keep saturated or dark foreground mark pixels
             max_c = max(r, g, b)
             min_c = min(r, g, b)
             sat = max_c - min_c
@@ -80,7 +80,7 @@ def make_monochrome(full_sq: Image.Image) -> Image.Image:
 
 
 def make_splash(w: int, h: int, logo_src: Image.Image) -> Image.Image:
-    """Render clean acrylic dot-grid Drawdle splash screen matching web intro."""
+    """Render clean acrylic dot-grid Drawdle splash screen aligned with web intro."""
     bg = Image.new("RGB", (w, h), (245, 247, 250))  # #F5F7FA
     draw = ImageDraw.Draw(bg)
     step = max(20, int(round(min(w, h) * 0.055)))
@@ -89,20 +89,20 @@ def make_splash(w: int, h: int, logo_src: Image.Image) -> Image.Image:
         for x in range(step // 2, w, step):
             draw.ellipse([x - dot_r, y - dot_r, x + dot_r, y + dot_r], fill=(203, 213, 225))
 
-    # Rounded icon badge centered slightly above vertical center
+    # Rounded icon badge aligned slightly above vertical center to match #splashOverlay
     logo_size = int(round(min(w, h) * 0.34))
     logo_size = max(120, min(logo_size, 320))
     logo = logo_src.resize((logo_size, logo_size), Image.Resampling.LANCZOS)
-    mask = make_rounded_mask(logo_size, 0.23)
+    mask = make_rounded_mask(logo_size, 0.24)
 
     cx = (w - logo_size) // 2
-    cy = (h - logo_size) // 2
+    cy = int(round((h - logo_size) / 2 - logo_size * 0.24))
 
     # Soft shadow under badge
-    shadow_off = max(4, int(round(logo_size * 0.03)))
-    shadow_mask = make_rounded_mask(logo_size, 0.23)
+    shadow_off = max(5, int(round(logo_size * 0.04)))
+    shadow_mask = make_rounded_mask(logo_size, 0.24)
     shadow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shadow_fill = Image.new("RGBA", (logo_size, logo_size), (15, 23, 42, 26))
+    shadow_fill = Image.new("RGBA", (logo_size, logo_size), (15, 23, 42, 42))
     shadow_layer.paste(shadow_fill, (cx, cy + shadow_off), shadow_mask)
     bg_rgba = Image.alpha_composite(bg.convert("RGBA"), shadow_layer)
 
@@ -125,7 +125,15 @@ def main() -> int:
     top = (h - side) // 2
     full_sq = img.crop((left, top, left + side, top + side))
 
-    mono_full = make_monochrome(full_sq)
+    if SRC_MONO.exists():
+        mono_img = Image.open(SRC_MONO).convert("RGBA")
+        mw, mh = mono_img.size
+        mside = min(mw, mh)
+        mleft = (mw - mside) // 2
+        mtop = (mh - mside) // 2
+        mono_full = mono_img.crop((mleft, mtop, mleft + mside, mtop + mside))
+    else:
+        mono_full = make_monochrome(full_sq)
 
     # Adaptive foreground + Material You monochrome icon
     for folder, px in ADAPTIVE_SIZES.items():
@@ -136,13 +144,13 @@ def main() -> int:
         mono = mono_full.resize((px, px), Image.Resampling.LANCZOS)
         mono.save(out_dir / "ic_launcher_monochrome.png", "PNG", optimize=True)
 
-    # Adaptive icon XMLs + background color
+    # Adaptive icon XMLs + Studio Ink background color
     values_dir = RES_DIR / "values"
     values_dir.mkdir(parents=True, exist_ok=True)
     (values_dir / "ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         "<resources>\n"
-        '    <color name="ic_launcher_background">#F8FAFC</color>\n'
+        '    <color name="ic_launcher_background">#0F172A</color>\n'
         "</resources>\n",
         encoding="utf-8",
     )
@@ -160,8 +168,8 @@ def main() -> int:
     (anydpi_dir / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
     (anydpi_dir / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
 
-    # Legacy icons & splash logo: center-crop inner 70%
-    crop_ratio = 0.70
+    # Legacy icons & splash logo: center-crop inner 78% so spark and cap clear circular mask comfortably
+    crop_ratio = 0.78
     crop_side = int(round(side * crop_ratio))
     c_off = (side - crop_side) // 2
     legacy_src = full_sq.crop((c_off, c_off, c_off + crop_side, c_off + crop_side))
@@ -172,7 +180,7 @@ def main() -> int:
         resized = legacy_src.resize((px, px), Image.Resampling.LANCZOS)
 
         sq_icon = Image.new("RGBA", (px, px), (0, 0, 0, 0))
-        sq_icon.paste(resized, (0, 0), make_rounded_mask(px, 0.21))
+        sq_icon.paste(resized, (0, 0), make_rounded_mask(px, 0.22))
         sq_icon.save(out_dir / "ic_launcher.png", "PNG", optimize=True)
 
         rd_icon = Image.new("RGBA", (px, px), (0, 0, 0, 0))
@@ -186,7 +194,7 @@ def main() -> int:
         splash = make_splash(sw, sh, legacy_src)
         splash.save(out_dir / "splash.png", "PNG", optimize=True)
 
-    print("Generated Drawdle adaptive, monochrome, legacy icons and branded splash screens")
+    print("Generated Drawdle Option A adaptive, vector monochrome, legacy icons and aligned splash screens")
     return 0
 
 

@@ -231,11 +231,35 @@ function selectGameMode(mode, el) {
   renderLocalPlayerBuilder();
 }
 
+function setSetupSegment(inputId, val) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.value = String(val);
+  syncSetupSegments();
+  playTapCue();
+  if (inputId === "cfgTeams") onLocalTeamCountChange();
+}
+
+function syncSetupSegments() {
+  document.querySelectorAll(".seg-group[data-target]").forEach((group) => {
+    const targetId = group.getAttribute("data-target");
+    const inp = document.getElementById(targetId);
+    if (!inp) return;
+    const current = String(inp.value);
+    group.querySelectorAll(".seg-btn").forEach((btn) => {
+      const isActive = String(btn.getAttribute("data-val")) === current;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+  });
+}
+
 function openSetup(mode) {
   setupMode = mode;
   document.getElementById("setupModeBadge").textContent = mode === "lan" ? "Sala LAN" : "Local";
   const lanImpNote = document.getElementById("lanImpostorNote");
   if (lanImpNote) lanImpNote.style.display = mode === "lan" && selectedGameMode === "impostor" ? "block" : "none";
+  syncSetupSegments();
   renderTeamInputs();
   renderLocalPlayerBuilder();
   renderPackToggles();
@@ -848,6 +872,14 @@ function renderGame() {
     });
   }
 
+  const SPECIAL_ICONS = {
+    all: `<svg class="tile-ic" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+    flash: `<svg class="tile-ic" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>`,
+    challenge: `<svg class="tile-ic" viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.8 1.4 6.8L12 17.3 5.9 20.7l1.4-6.8-5.1-4.8 6.9-.8z"/></svg>`,
+    steal: `<svg class="tile-ic" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`,
+    goal: `<svg class="tile-ic" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`
+  };
+
   document.getElementById("boardGrid").innerHTML = ordered.map(({ tile: t, arrow }) => {
     const cls = t.special ? `tile special-${t.special}` : "tile";
     const toks = game.teams.map((tm, idx) => {
@@ -855,10 +887,11 @@ function renderGame() {
       return `<span class="token token-pop ${idx === game.turnIdx ? "active-turn" : ""}" style="background:${tm.color}" title="${escapeHtml(tm.name)}">${escapeHtml(tm.name.charAt(0).toUpperCase())}</span>`;
     }).join("");
     const meta = t.special ? SPECIAL_META[t.special] : null;
+    const spIc = t.special ? (SPECIAL_ICONS[t.special] || "") : "";
     return `<div class="${cls}">
       <div class="tile-head">
         <span class="tile-num">${t.num}</span>
-        ${meta ? `<span class="tile-tag">${meta.label}</span>` : (arrow ? `<span class="tile-arrow">${arrow}</span>` : "")}
+        ${meta ? `<span class="tile-tag">${spIc}${meta.label}</span>` : (arrow ? `<span class="tile-arrow">${arrow}</span>` : "")}
       </div>
       <div class="tokens">${toks}</div>
     </div>`;
