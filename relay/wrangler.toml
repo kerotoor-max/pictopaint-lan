@@ -1,0 +1,16 @@
+name = "drawdle-relay"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+routes = [
+  { pattern = "drawdle.tskt.online", custom_domain = true }
+]
+
+[[durable_objects.bindings]]
+name = "DRAWDLE_ROOM"
+class_name = "DrawdleRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DrawdleRoom"]

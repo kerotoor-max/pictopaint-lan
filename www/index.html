@@ -76,7 +76,7 @@
 <!-- ===================== HOME ===================== -->
 <section id="scrHome" class="screen active">
   <div class="home-utility-bar">
-    <span class="utility-tag">100% OFFLINE</span>
+    <span class="utility-tag">LOCAL · LAN · ONLINE</span>
     <div class="row" style="gap:6px;flex-wrap:nowrap">
       <button type="button" id="btnToggleSound" class="btn btn-sm btn-ghost btn-icon utility-btn" onclick="toggleSound()" aria-label="Silenciar sonido" title="Sonido ON">
         <svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
@@ -147,11 +147,11 @@
         <path d="M4 8.5C38 2.5 104 2.5 144 7.5" stroke="url(#hmStrokeGrad)" stroke-width="5" stroke-linecap="round"/>
       </svg>
     </div>
-    <p class="hero-tagline">Dibuja, sabotea y descubre al impostor en el mismo cuarto, sin internet.</p>
+    <p class="hero-tagline">Dibuja, sabotea y descubre al impostor en el mismo cuarto o a distancia.</p>
   </div>
 
   <div class="home-actions">
-    <button type="button" class="action-tile primary tile-rise" style="animation-delay:0.05s" onclick="openLanMenu()">
+    <button type="button" class="action-tile primary tile-rise" style="animation-delay:0.04s" onclick="openLanMenu()">
       <div class="action-icon coral">
         <svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
       </div>
@@ -162,7 +162,18 @@
       <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
 
-    <button type="button" class="action-tile tile-rise" style="animation-delay:0.11s" onclick="openSetup('local')">
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.09s" onclick="openOnlineMenu()">
+      <div class="action-icon emerald">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>
+      </div>
+      <div class="action-body">
+        <div class="action-title">Sala Online (Privada)</div>
+        <div class="action-sub">Juega a distancia con código secreto</div>
+      </div>
+      <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.14s" onclick="openSetup('local')">
       <div class="action-icon cyan">
         <svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
       </div>
@@ -173,7 +184,7 @@
       <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
 
-    <button type="button" class="action-tile tile-rise" style="animation-delay:0.17s" onclick="openWordsModal()">
+    <button type="button" class="action-tile tile-rise" style="animation-delay:0.19s" onclick="openWordsModal()">
       <div class="action-icon amber">
         <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       </div>
@@ -185,7 +196,7 @@
     </button>
   </div>
 
-  <div class="home-modes-strip tile-rise" style="animation-delay:0.22s" aria-label="Modos de juego incluidos">
+  <div class="home-modes-strip tile-rise" style="animation-delay:0.24s" aria-label="Modos de juego incluidos">
     <span class="home-modes-label">5 modos incluidos</span>
     <div class="home-modes-pills">
       <span class="mini-mode-pill cyan">Clásico</span>
@@ -198,7 +209,7 @@
 
   <div class="home-footer-stack">
     <div class="version-bar">
-      <span id="appVersionBadge" class="badge neutral">v1.2.1</span>
+      <span id="appVersionBadge" class="badge neutral">v1.3.0</span>
       <button type="button" id="btnCheckUpdate" class="btn btn-sm btn-ghost" style="display:none" onclick="openUpdateModal()">Buscar actualización</button>
     </div>
     <div class="powered-footer">powered by tskt</div>
@@ -240,7 +251,42 @@
   <div class="powered-footer">powered by tskt</div>
 </section>
 
-<!-- ===================== LAN LOBBY ===================== -->
+<!-- ===================== ONLINE PRIVATE ROOM MENU ===================== -->
+<section id="scrOnline" class="screen">
+  <div class="row between">
+    <button type="button" class="btn btn-sm btn-ghost" onclick="showScreen('scrHome')">← Volver</button>
+    <h2>Sala Online</h2>
+    <span class="badge ok">Privada</span>
+  </div>
+
+  <div class="card col">
+    <span class="micro-label">Identidad</span>
+    <h3>Tu nombre en la sala</h3>
+    <input type="text" id="onlinePlayerName" maxlength="22" placeholder="Ej. Carlos, María...">
+  </div>
+
+  <div class="card col">
+    <span class="micro-label">Anfitrión</span>
+    <h3>Crear sala privada</h3>
+    <p class="subtitle">Genera un código corto (ej. K7M-4P2) y compártelo solo con tus amigos. Sin cuentas ni registro.</p>
+    <button type="button" class="btn btn-success btn-block" onclick="startOnlineHost()">Crear Sala Privada</button>
+  </div>
+
+  <div class="card col">
+    <span class="micro-label">Invitado</span>
+    <h3>Unirse con código</h3>
+    <p class="subtitle">Escribe el código que te compartió el anfitrión:</p>
+    <input type="text" id="joinOnlineCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. K7M-4P2" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter'){event.preventDefault();joinOnlineRoom(false);}">
+    <div class="row">
+      <button type="button" class="btn btn-primary" style="flex:1" onclick="joinOnlineRoom(false)">Entrar a Jugar</button>
+      <button type="button" class="btn" style="flex:1" onclick="joinOnlineRoom(true)">Modo TV</button>
+    </div>
+  </div>
+
+  <div class="powered-footer">powered by tskt</div>
+</section>
+
+<!-- ===================== LAN / ONLINE LOBBY ===================== -->
 <section id="scrLobby" class="screen">
   <div class="row between">
     <button type="button" class="btn btn-sm btn-ghost" onclick="leaveLobby()">← Salir</button>
@@ -258,10 +304,24 @@
 
   <div id="guestConnHelp" class="warn-callout" style="display:none">
     <div>
-      <strong>Tardando en conectar a <span id="guestHelpIp">---</span></strong>
-      <p class="subtitle">Verifica que estés en el mismo Wi-Fi o Hotspot del anfitrión y desactiva datos móviles si bloquean la red local.</p>
+      <strong id="guestHelpTitle">Tardando en conectar a <span id="guestHelpIp">---</span></strong>
+      <p id="guestHelpDesc" class="subtitle">Verifica que estés en el mismo Wi-Fi o Hotspot del anfitrión y desactiva datos móviles si bloquean la red local.</p>
     </div>
-    <button type="button" class="btn btn-sm btn-ink" onclick="editHostIpFromLobby()">Corregir IP</button>
+    <button type="button" id="guestHelpBtn" class="btn btn-sm btn-ink" onclick="editHostIpFromLobby()">Corregir IP</button>
+  </div>
+
+  <div id="lobbyOnlineCodeCard" class="card col center" style="display:none">
+    <div class="row between" style="width:100%">
+      <span class="micro-label">Sala privada</span>
+      <span id="onlineLockBadge" class="badge ok">Abierta</span>
+    </div>
+    <div id="onlineRoomCodeText" class="online-code-display">---</div>
+    <p class="subtitle">Comparte este código solo con quienes quieras invitar.</p>
+    <div class="row center" style="width:100%">
+      <button type="button" class="btn btn-sm btn-primary" style="flex:1" onclick="copyOnlineRoomCode()">Copiar</button>
+      <button type="button" class="btn btn-sm" style="flex:1" onclick="shareOnlineInvite()">Compartir</button>
+      <button type="button" id="btnToggleRoomLock" class="btn btn-sm btn-warning" style="display:none" onclick="toggleOnlineRoomLock()">Bloquear sala</button>
+    </div>
   </div>
 
   <div id="lobbyQrCard" class="card col center" style="display:none">
@@ -285,8 +345,8 @@
     <div id="hostLobbyControls" class="col" style="display:none; margin-top:4px">
       <div class="row between">
         <label for="lobbyTeamCount" style="font-size:0.86rem;font-weight:700;color:var(--ink-soft)">Equipos a usar</label>
-        <select id="lobbyTeamCount" style="width:165px" onchange="autoAssignLobbyTeams()">
-          <option value="2">2 Equipos (o 1v1)</option>
+        <select id="lobbyTeamCount" style="width:175px" onchange="autoAssignLobbyTeams()">
+          <option value="2">2 Equipos / 1v1</option>
           <option value="3">3 Equipos</option>
           <option value="4">4 Equipos</option>
         </select>
@@ -597,6 +657,15 @@
               <button type="button" class="btn btn-success btn-sm" onclick="resolveBuzzer(true)">Acertó</button>
               <button type="button" class="btn btn-accent btn-sm" onclick="resolveBuzzer(false)">Falló (seguir)</button>
             </div>
+          </div>
+        </div>
+
+        <!-- Quick-Guess Auto-Match Chat (LAN / Online) -->
+        <div id="guessChatBox" class="guess-chat-box" style="display:none">
+          <div id="guessFeed" class="guess-feed" aria-live="polite"></div>
+          <div id="guessInputRow" class="guess-input-row" style="display:none">
+            <input type="text" id="guessInput" maxlength="40" placeholder="Escribe tu respuesta..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitGuessChat();}">
+            <button type="button" class="btn btn-sm btn-primary" onclick="submitGuessChat()">Enviar</button>
           </div>
         </div>
 
