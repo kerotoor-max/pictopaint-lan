@@ -11,6 +11,7 @@ const impCommitted = document.createElement("canvas");
 const impCommittedCtx = impCommitted.getContext("2d");
 
 let strokes = [];
+let undoneStrokes = [];
 let currentStroke = null;
 let drawColor = DRAW_COLORS[0];
 let drawSize = 7;
@@ -136,6 +137,110 @@ function renderStrokesToDataUrl(strokeList, width = 480, height = 360) {
   octx.fillStyle = "#FFFFFF";
   octx.fillRect(0, 0, width, height);
   (strokeList || []).forEach((s) => drawSmoothStroke(octx, s, width, height));
+  return off.toDataURL("image/png");
+}
+
+function renderMuseumShareCard(item) {
+  const W = 1080;
+  const H = 1080;
+  const off = document.createElement("canvas");
+  off.width = W;
+  off.height = H;
+  const c = off.getContext("2d");
+
+  // Acrylic dot-grid background
+  c.fillStyle = "#F5F7FA";
+  c.fillRect(0, 0, W, H);
+  c.fillStyle = "#CBD5E1";
+  for (let y = 24; y < H; y += 36) {
+    for (let x = 24; x < W; x += 36) {
+      c.beginPath();
+      c.arc(x, y, 2.2, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+
+  // Main tactile white card shadow + frame
+  const roundRect = (ctx, x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  c.fillStyle = "rgba(15, 23, 42, 0.08)";
+  roundRect(c, 74, 86, W - 148, H - 156, 44);
+  c.fill();
+
+  c.fillStyle = "#FFFFFF";
+  c.strokeStyle = "#E2E8F0";
+  c.lineWidth = 4;
+  roundRect(c, 74, 70, W - 148, H - 156, 44);
+  c.fill();
+  c.stroke();
+
+  // Header brand
+  c.font = "900 44px system-ui, -apple-system, sans-serif";
+  c.fillStyle = "#0F172A";
+  c.fillText("Drawdle", 122, 148);
+  const dw = c.measureText("Drawdle").width;
+  c.fillStyle = "#F43F5E";
+  c.fillText(".", 122 + dw, 148);
+
+  // Outcome pill
+  const ok = !!(item && item.guessed);
+  const pillText = ok ? "ACERTADA" : "CASI...";
+  c.fillStyle = ok ? "#D1FAE5" : "#FFE4E6";
+  roundRect(c, W - 310, 108, 188, 52, 26);
+  c.fill();
+  c.font = "800 24px system-ui, -apple-system, sans-serif";
+  c.fillStyle = ok ? "#059669" : "#E11D48";
+  c.textAlign = "center";
+  c.fillText(pillText, W - 216, 142);
+  c.textAlign = "left";
+
+  // Artwork canvas frame
+  const artX = 122, artY = 186, artW = W - 244, artH = 627;
+  c.fillStyle = "#FFFFFF";
+  c.strokeStyle = "#0F172A";
+  c.lineWidth = 5;
+  roundRect(c, artX, artY, artW, artH, 28);
+  c.fill();
+  c.stroke();
+
+  if (item && item.imgEl && item.imgEl.complete && item.imgEl.naturalWidth > 0) {
+    c.save();
+    roundRect(c, artX + 4, artY + 4, artW - 8, artH - 8, 24);
+    c.clip();
+    c.drawImage(item.imgEl, artX + 4, artY + 4, artW - 8, artH - 8);
+    c.restore();
+  }
+
+  // Word title + author
+  c.fillStyle = "#0F172A";
+  c.font = "900 54px system-ui, -apple-system, sans-serif";
+  const word = String((item && item.word) || "Obra Drawdle");
+  c.fillText(word.length > 22 ? word.slice(0, 21) + "…" : word, 122, 882);
+
+  c.fillStyle = (item && item.teamColor) || "#0EA5E9";
+  c.beginPath();
+  c.arc(136, 926, 11, 0, Math.PI * 2);
+  c.fill();
+
+  c.fillStyle = "#475569";
+  c.font = "700 28px system-ui, -apple-system, sans-serif";
+  c.fillText(`Dibujado por ${(item && item.author) || "Jugador"}`, 160, 936);
+
+  // Subtle footer
+  c.fillStyle = "#64748B";
+  c.font = "700 22px system-ui, -apple-system, sans-serif";
+  c.textAlign = "right";
+  c.fillText("powered by tskt", W - 122, 936);
+  c.textAlign = "left";
+
   return off.toDataURL("image/png");
 }
 
@@ -327,11 +432,13 @@ if (drawCanvas) {
       eraser: style.eraser,
       pts: [pt]
     };
+    undoneStrokes = [];
     drawPendingPts = [pt];
     drawChunkStarted = false;
     clearInterval(drawFlushTimer);
     drawFlushTimer = setInterval(flushDrawChunk, CHUNK_MS);
     scheduleDrawFrame();
+    if (typeof syncUndoRedoUI === "function") syncUndoRedoUI();
   });
 
   drawCanvas.addEventListener("pointermove", (e) => {
@@ -354,6 +461,16 @@ if (drawCanvas) {
   });
 }
 
+function syncUndoRedoUI() {
+  const limitLock = typeof game !== "undefined" && game && (game.strokeLimit > 0 || (game.sabotage && game.sabotage.kind === "onestroke"));
+  const uBtn = document.getElementById("btnUndo");
+  const rBtn = document.getElementById("btnRedo");
+  const cBtn = document.getElementById("btnClear");
+  if (uBtn) uBtn.disabled = !!limitLock || strokes.length === 0;
+  if (rBtn) rBtn.disabled = !!limitLock || undoneStrokes.length === 0;
+  if (cBtn) cBtn.disabled = !!limitLock || strokes.length === 0;
+}
+
 function undoStroke() {
   if (typeof isMyTurnToDraw !== "function" || !isMyTurnToDraw()) return;
   if (typeof game !== "undefined" && game && (game.strokeLimit > 0 || (game.sabotage && game.sabotage.kind === "onestroke"))) {
@@ -361,10 +478,27 @@ function undoStroke() {
     return;
   }
   if (strokes.length === 0) return;
-  strokes.pop();
+  const popped = strokes.pop();
+  undoneStrokes.push(popped);
   rebuildCommittedCanvas();
+  syncUndoRedoUI();
   if (typeof sendDrawWs === "function") {
     sendDrawWs({ action: "undo" });
+  }
+}
+
+function redoStroke() {
+  if (typeof isMyTurnToDraw !== "function" || !isMyTurnToDraw()) return;
+  if (typeof game !== "undefined" && game && (game.strokeLimit > 0 || (game.sabotage && game.sabotage.kind === "onestroke"))) {
+    return;
+  }
+  if (undoneStrokes.length === 0) return;
+  const restored = undoneStrokes.pop();
+  strokes.push(restored);
+  rebuildCommittedCanvas();
+  syncUndoRedoUI();
+  if (typeof sendDrawWs === "function") {
+    sendDrawWs({ action: "stroke_end", id: restored.id, stroke: restored, invisible: false });
   }
 }
 
@@ -381,7 +515,9 @@ function clearCanvas(broadcast = true) {
   drawChunkStarted = false;
   remoteActiveStrokes.clear();
   strokes = [];
+  undoneStrokes = [];
   rebuildCommittedCanvas();
+  syncUndoRedoUI();
   if (broadcast && typeof sendDrawWs === "function") {
     sendDrawWs({ action: "clear" });
   }

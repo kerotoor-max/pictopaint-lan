@@ -31,6 +31,7 @@ public class LocalWsServer extends WebSocketServer {
     private final Map<String, CopyOnWriteArrayList<StrokeRecord>> roomDrawHistory = new ConcurrentHashMap<>();
     private final Map<String, CopyOnWriteArrayList<StrokeRecord>> roomImpHistory = new ConcurrentHashMap<>();
     private final Map<String, String> activeDrawerByRoom = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, String>> lastSecretsByRoom = new ConcurrentHashMap<>();
 
     private static final class ClientMeta {
         final String room;
@@ -170,7 +171,28 @@ public class LocalWsServer extends WebSocketServer {
                 if (json.optBoolean("clearImpHistory", false)) {
                     roomImpHistory.computeIfAbsent(room, k -> new CopyOnWriteArrayList<>()).clear();
                 }
+                if (json.optBoolean("clearSecrets", false)) {
+                    Map<String, String> secMap = lastSecretsByRoom.get(room);
+                    if (secMap != null) secMap.clear();
+                }
                 broadcast(room, message, conn);
+            } else if ("secret".equals(type)) {
+                if (!meta.isHost) {
+                    return;
+                }
+                if (json.optBoolean("clearSecrets", false)) {
+                    Map<String, String> secMap = lastSecretsByRoom.get(room);
+                    if (secMap != null) secMap.clear();
+                    return;
+                }
+                String targetId = json.optString("targetClientId", "").trim();
+                if (!targetId.isEmpty()) {
+                    lastSecretsByRoom.computeIfAbsent(room, k -> new ConcurrentHashMap<>()).put(targetId, message);
+                    Map<String, WebSocket> idx = roomClientIndex.get(room);
+                    if (idx != null) {
+                        safeSend(idx.get(targetId), message);
+                    }
+                }
             } else if ("tick".equals(type) || "museum_item".equals(type)) {
                 if (!meta.isHost) {
                     return;
@@ -252,6 +274,13 @@ public class LocalWsServer extends WebSocketServer {
                 safeSend(conn, cachedState);
             }
             sendDrawSync(conn, room);
+            Map<String, String> secMap = lastSecretsByRoom.get(room);
+            if (secMap != null) {
+                String cachedSecret = secMap.get(clientId);
+                if (cachedSecret != null) {
+                    safeSend(conn, cachedSecret);
+                }
+            }
 
             JSONObject evt = new JSONObject();
             evt.put("type", "presence");

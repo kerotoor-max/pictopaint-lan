@@ -1,10 +1,12 @@
-/* ===================== DRAWDLE GAME ENGINE (5 MODES, SABOTAGES, BUZZER & MUSEUM) ===================== */
+/* ===================== DRAWDLE v1.2.0 GAME ENGINE (5 MODES, LOCAL BUILDER, SECRETS, SUMMARY & TV) ===================== */
 
+const LOCAL_PLAYERS_KEY = "drawdle_local_players";
 let setupMode = "local";
 let selectedGameMode = "classic";
 let game = null;
 let museumGallery = [];
 let timerInt = null;
+let summaryTimer = null;
 let lastWinPayload = null;
 let lastRenderedEventId = 0;
 let lastTurnKey = "";
@@ -12,6 +14,210 @@ let lastImpTurnKey = "";
 let imp = null;
 let confettiRaf = null;
 let blindPeek = false;
+let hostBoardWord = "";
+let hostImpWord = "";
+let hostImpImpostorId = "";
+let confirmCallback = null;
+let lastBackPressAt = 0;
+
+/* ===================== LOCAL PLAYER BUILDER (ZERO COMMAS, ALL 5 MODES) ===================== */
+function loadLocalPlayers() {
+  const saved = safeReadJson(localStorage, LOCAL_PLAYERS_KEY, null);
+  if (Array.isArray(saved) && saved.length > 0) {
+    return saved
+      .map((p, i) => ({
+        id: String(p.id || ("lp_" + i + "_" + Math.random().toString(36).slice(2, 5))),
+        name: String(p.name || "").trim().slice(0, 20),
+        team: Number.isInteger(p.team) ? Math.max(0, Math.min(3, p.team)) : (i % 2)
+      }))
+      .filter((p) => p.name);
+  }
+  return [
+    { id: "lp_1", name: "Ana", team: 0 },
+    { id: "lp_2", name: "Luis", team: 1 },
+    { id: "lp_3", name: "Carlos", team: 0 },
+    { id: "lp_4", name: "Sofía", team: 1 }
+  ];
+}
+
+let localPlayers = loadLocalPlayers();
+
+function saveLocalPlayers() {
+  safeWriteJson(localStorage, LOCAL_PLAYERS_KEY, localPlayers);
+}
+
+function addLocalPlayer() {
+  const inp = document.getElementById("newLocalPlayerName");
+  const raw = (inp ? inp.value : "").trim().slice(0, 20);
+  if (!raw) {
+    toast("Escribe el nombre del jugador", "warn");
+    return;
+  }
+  const maxAllowed = selectedGameMode === "impostor" ? 8 : 16;
+  if (localPlayers.length >= maxAllowed) {
+    toast(`Máximo ${maxAllowed} jugadores en este modo`, "warn");
+    return;
+  }
+  if (localPlayers.some((p) => p.name.toLowerCase() === raw.toLowerCase())) {
+    toast("Ya existe un jugador con ese nombre", "warn");
+    return;
+  }
+  const tc = parseInt(document.getElementById("cfgTeams")?.value || "2", 10) || 2;
+  const counts = new Array(tc).fill(0);
+  localPlayers.forEach((p) => { if (p.team >= 0 && p.team < tc) counts[p.team]++; });
+  const assignedTeam = counts.indexOf(Math.min(...counts));
+
+  localPlayers.push({
+    id: "lp_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5),
+    name: raw,
+    team: assignedTeam
+  });
+  saveLocalPlayers();
+  if (inp) { inp.value = ""; inp.focus(); }
+  playTapCue();
+  renderLocalPlayerBuilder();
+}
+
+function removeLocalPlayer(id) {
+  localPlayers = localPlayers.filter((p) => p.id !== id);
+  saveLocalPlayers();
+  renderLocalPlayerBuilder();
+}
+
+function setLocalPlayerTeam(id, teamVal) {
+  const p = localPlayers.find((x) => x.id === id);
+  if (!p) return;
+  p.team = Math.max(0, Math.min(3, parseInt(teamVal, 10) || 0));
+  saveLocalPlayers();
+  renderLocalPlayerBuilder();
+}
+
+function shuffleLocalPlayers() {
+  const tc = parseInt(document.getElementById("cfgTeams")?.value || "2", 10) || 2;
+  const shuffled = [...localPlayers].sort(() => Math.random() - 0.5);
+  shuffled.forEach((p, idx) => { p.team = idx % tc; });
+  localPlayers = shuffled;
+  saveLocalPlayers();
+  playTapCue();
+  renderLocalPlayerBuilder();
+  toast("Jugadores repartidos al azar", "ok");
+}
+
+function onLocalTeamCountChange() {
+  const tc = parseInt(document.getElementById("cfgTeams")?.value || "2", 10) || 2;
+  localPlayers.forEach((p, idx) => {
+    if (p.team >= tc) p.team = idx % tc;
+  });
+  saveLocalPlayers();
+  renderTeamInputs();
+  renderLocalPlayerBuilder();
+}
+
+function renderLocalPlayerBuilder() {
+  const box = document.getElementById("localPlayerBuilderBox");
+  const list = document.getElementById("localPlayerList");
+  const countBadge = document.getElementById("localPlayerCountBadge");
+  const shuffleBtn = document.getElementById("btnShuffleLocal");
+  const hintEl = document.getElementById("localPlayerHint");
+  if (!box || !list) return;
+
+  if (setupMode !== "local") {
+    box.style.display = "none";
+    return;
+  }
+  box.style.display = "flex";
+  const isImp = selectedGameMode === "impostor";
+  const tc = parseInt(document.getElementById("cfgTeams")?.value || "2", 10) || 2;
+
+  if (countBadge) countBadge.textContent = `${localPlayers.length} ${localPlayers.length === 1 ? "jugador" : "jugadores"}`;
+  if (shuffleBtn) shuffleBtn.style.display = isImp ? "none" : "inline-flex";
+  if (hintEl) {
+    hintEl.textContent = isImp
+      ? "Añade de 3 a 8 jugadores para pasar el teléfono y descubrir al impostor."
+      : (selectedGameMode === "relay"
+          ? "Agrega los jugadores de cada equipo. Cada 10s sonará el relevo para pasar el teléfono."
+          : "Agrega jugadores y elige su equipo para rotar dibujantes automáticamente.");
+  }
+
+  if (localPlayers.length === 0) {
+    list.innerHTML = `<div class="subtitle center" style="padding:10px">Agrega al menos ${isImp ? 3 : 2} jugadores para empezar.</div>`;
+    return;
+  }
+
+  list.innerHTML = localPlayers.map((p, idx) => {
+    const col = isImp ? IMPOSTOR_COLORS[idx % IMPOSTOR_COLORS.length] : TEAM_COLORS[p.team % TEAM_COLORS.length];
+    const teamCtrl = isImp
+      ? `<span class="badge" style="background:${col}1f;color:${col}">#${idx + 1}</span>`
+      : `<select class="local-team-select" aria-label="Equipo de ${escapeHtml(p.name)}" onchange="setLocalPlayerTeam('${escapeHtml(p.id)}', this.value)">
+          ${Array.from({ length: tc }, (_, ti) => `<option value="${ti}" ${p.team === ti ? "selected" : ""}>Eq ${ti + 1}</option>`).join("")}
+        </select>`;
+    return `<div class="roster-row local-player-row">
+      <div class="row" style="gap:8px;min-width:0;flex:1;flex-wrap:nowrap">
+        <span class="avatar-chip" style="background:${col}">${escapeHtml(p.name.charAt(0).toUpperCase())}</span>
+        <strong class="roster-name">${escapeHtml(p.name)}</strong>
+      </div>
+      <div class="row" style="gap:6px;flex-wrap:nowrap">
+        ${teamCtrl}
+        <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Quitar ${escapeHtml(p.name)}" onclick="removeLocalPlayer('${escapeHtml(p.id)}')">✕</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+/* ===================== PACK / CATEGORY TOGGLES ===================== */
+function applyPackPreset(preset) {
+  const allCats = Object.keys(wordBank);
+  enabledCategories.clear();
+  if (preset === "all") {
+    allCats.forEach((c) => enabledCategories.add(c));
+  } else if (WORD_PACK_GROUPS[preset]) {
+    WORD_PACK_GROUPS[preset].forEach((c) => {
+      if (wordBank[c]) enabledCategories.add(c);
+    });
+  }
+  if (enabledCategories.size === 0) allCats.forEach((c) => enabledCategories.add(c));
+  saveEnabledCategories();
+  playTapCue();
+  renderPackToggles();
+}
+
+function toggleCategoryPack(cat) {
+  if (enabledCategories.has(cat)) {
+    if (enabledCategories.size <= 1) {
+      toast("Mantén al menos 1 categoría activa", "warn");
+      return;
+    }
+    enabledCategories.delete(cat);
+  } else {
+    enabledCategories.add(cat);
+  }
+  saveEnabledCategories();
+  playTapCue();
+  renderPackToggles();
+}
+
+function renderPackToggles() {
+  const grid = document.getElementById("packToggleGrid");
+  const badge = document.getElementById("activePackCountBadge");
+  if (!grid) return;
+
+  const cats = Object.keys(wordBank);
+  let activeWords = 0;
+  cats.forEach((c) => {
+    if (enabledCategories.has(c)) activeWords += (wordBank[c] || []).length;
+  });
+  if (badge) badge.textContent = `${activeWords} palabras`;
+
+  grid.innerHTML = cats.map((c) => {
+    const active = enabledCategories.has(c);
+    const count = (wordBank[c] || []).length;
+    const star = isCustomCategory(c) ? "★ " : "";
+    return `<button type="button" class="pack-chip ${active ? "active" : ""}" data-cat="${escapeHtml(c)}" onclick="toggleCategoryPack(this.dataset.cat)">
+      <span>${star}${escapeHtml(c)}</span>
+      <span class="pack-chip-count">${count}</span>
+    </button>`;
+  }).join("");
+}
 
 /* ===================== SETUP ===================== */
 function selectGameMode(mode, el) {
@@ -19,13 +225,20 @@ function selectGameMode(mode, el) {
   document.querySelectorAll(".mode-opt").forEach((m) => m.classList.remove("selected"));
   if (el) el.classList.add("selected");
   document.getElementById("classicSetupBox").style.display = mode === "impostor" ? "none" : "flex";
-  document.getElementById("impostorSetupBox").style.display = mode === "impostor" ? "flex" : "none";
+  const lanImpNote = document.getElementById("lanImpostorNote");
+  if (lanImpNote) lanImpNote.style.display = setupMode === "lan" && mode === "impostor" ? "block" : "none";
+  playTapCue();
+  renderLocalPlayerBuilder();
 }
 
 function openSetup(mode) {
   setupMode = mode;
   document.getElementById("setupModeBadge").textContent = mode === "lan" ? "Sala LAN" : "Local";
+  const lanImpNote = document.getElementById("lanImpostorNote");
+  if (lanImpNote) lanImpNote.style.display = mode === "lan" && selectedGameMode === "impostor" ? "block" : "none";
   renderTeamInputs();
+  renderLocalPlayerBuilder();
+  renderPackToggles();
   showScreen("scrSetup");
 }
 
@@ -36,14 +249,15 @@ function backFromSetup() {
 function renderTeamInputs() {
   const n = parseInt(document.getElementById("cfgTeams").value, 10);
   const box = document.getElementById("teamInputs");
+  if (!box) return;
   box.innerHTML = "";
   for (let i = 0; i < n; i++) {
     const members = setupMode === "lan"
       ? lobbyPlayers.filter((p) => p.team === i).map((p) => p.name)
-      : [];
+      : localPlayers.filter((p) => p.team === i).map((p) => p.name);
     const def = members.length === 1
       ? members[0]
-      : (members.length > 1 ? `Equipo ${i + 1} (${members.join(", ")})` : `Equipo ${i + 1}`);
+      : (members.length > 1 ? `Equipo ${i + 1}` : `Equipo ${i + 1}`);
 
     const wrap = document.createElement("div");
     wrap.className = "row";
@@ -57,6 +271,7 @@ function renderTeamInputs() {
     const inp = document.createElement("input");
     inp.type = "text";
     inp.id = "teamName_" + i;
+    inp.maxLength = 24;
     inp.value = def;
     inp.placeholder = `Equipo ${i + 1}`;
 
@@ -73,6 +288,10 @@ function startSelectedGame() {
   lastRenderedEventId = 0;
   lastTurnKey = "";
   lastImpTurnKey = "";
+  hostBoardWord = "";
+  hostImpWord = "";
+  hostImpImpostorId = "";
+  myLanSecret = null;
 
   if (selectedGameMode === "impostor") startImpostorGame();
   else startBoardGame();
@@ -81,6 +300,83 @@ function startSelectedGame() {
 function stopAllGameTimers() {
   clearInterval(timerInt);
   timerInt = null;
+  clearTimeout(summaryTimer);
+  summaryTimer = null;
+}
+
+/* ===================== SECRET HELPERS (PRIVACY ON RAW WS FRAMES) ===================== */
+function getBoardSecretWord() {
+  if (!game) return "";
+  if (!lanMode || isLanHost) {
+    return hostBoardWord || (game.currentWord && game.currentWord.word) || "";
+  }
+  if (myLanSecret && myLanSecret.kind === "board_word") {
+    return myLanSecret.word || "";
+  }
+  return "";
+}
+
+function getImpRoleSecret() {
+  if (!imp) return null;
+  if (imp.mode === "local") return null;
+  if (isLanHost) {
+    return {
+      isImpostor: myClientId === hostImpImpostorId,
+      word: myClientId === hostImpImpostorId ? null : hostImpWord,
+      cat: imp.cat
+    };
+  }
+  if (myLanSecret && myLanSecret.kind === "imp_role") {
+    return myLanSecret;
+  }
+  return null;
+}
+
+function sendActiveBoardSecretIfMatch(targetId) {
+  if (!lanMode || !isLanHost || !game || !hostBoardWord) return;
+  const drawer = getCurrentDrawer();
+  if (drawer && (!targetId || drawer.id === targetId)) {
+    sendSecretToClient(drawer.id, { kind: "board_word", word: hostBoardWord, cat: game.currentWord?.cat || "" });
+  }
+}
+
+function sendImpostorSecretTo(targetId) {
+  if (!lanMode || !isLanHost || !imp || !targetId) return;
+  const p = imp.players.find((x) => x.id === targetId);
+  if (!p) return;
+  const isImp = p.id === hostImpImpostorId;
+  sendSecretToClient(p.id, {
+    kind: "imp_role",
+    isImpostor: isImp,
+    word: isImp ? null : hostImpWord,
+    cat: imp.cat
+  });
+}
+
+function onSecretReceived(secret) {
+  if (!secret) return;
+  if (secret.kind === "board_word" && game) renderGame();
+  else if (secret.kind === "imp_role" && imp) renderImpostor();
+}
+
+function buildPublicGameSnapshot() {
+  if (!game) return null;
+  const pub = JSON.parse(JSON.stringify(game));
+  // Never leak secret word in public broadcast state while round is active
+  if (pub.currentWord && pub.phase !== "summary") {
+    pub.currentWord = { cat: pub.currentWord.cat, word: null };
+  }
+  return pub;
+}
+
+function buildPublicImpSnapshot() {
+  if (!imp) return null;
+  const pub = JSON.parse(JSON.stringify(imp));
+  if (pub.mode === "lan" && pub.phase !== "result") {
+    delete pub.word;
+    delete pub.impostorId;
+  }
+  return pub;
 }
 
 /* ===================== HOST ACTION ROUTER ===================== */
@@ -92,31 +388,25 @@ function handleClientAction(msg) {
 
   if (action === "lobby_hello") {
     registerIncomingPlayer({ id: clientId, name: p.name, tv: !!p.tv });
-    syncCurrentScreenToRoom();
+    syncCurrentScreenToRoom({ includeMuseum: true, reSendSecretsFor: clientId });
     return;
   }
-
   if (action === "lobby_leave") {
     removeLobbyPlayerExplicit(clientId);
     return;
   }
-
   if (action === "imp_vote" && imp && imp.phase === "vote") {
     handleImpVoteHost(clientId, p.targetId);
     return;
   }
 
   if (!game) return;
-
-  const team = game.teams[game.turnIdx];
   const drawer = getCurrentDrawer();
   const isActiveDrawer = drawer && drawer.id === clientId;
   const senderTeamIdx = getTeamIdxForClient(clientId);
 
   if (action === "dice_roll" && game.phase === "dice") {
-    if (senderTeamIdx === game.turnIdx || isActiveDrawer) {
-      rollVirtualDiceHost();
-    }
+    if (senderTeamIdx === game.turnIdx || isActiveDrawer) rollVirtualDiceHost();
   } else if (action === "dice_physical" && game.phase === "dice") {
     if (senderTeamIdx === game.turnIdx || isActiveDrawer) {
       const val = Math.max(1, Math.min(6, parseInt(p.val, 10) || 1));
@@ -124,9 +414,7 @@ function handleClientAction(msg) {
     }
   } else if (action === "auction_bid" && game.phase === "auction") {
     const tIdx = parseInt(p.teamIdx, 10);
-    if (senderTeamIdx === tIdx) {
-      placeAuctionBidHost(tIdx);
-    }
+    if (senderTeamIdx === tIdx) placeAuctionBidHost(tIdx);
   } else if (action === "reveal_word" && game.phase === "spy" && isActiveDrawer) {
     revealWordCardHost();
   } else if (action === "use_wildcard" && isActiveDrawer) {
@@ -135,13 +423,13 @@ function handleClientAction(msg) {
     beginDrawingTurnHost();
   } else if (action === "stroke_done" && game.phase === "draw" && isActiveDrawer) {
     game.strokesUsed = (game.strokesUsed || 0) + 1;
-    if (game.sabotage && game.sabotage.kind === "onestroke") {
-      game.sabotage.strokeDone = true;
-    }
+    if (game.sabotage && game.sabotage.kind === "onestroke") game.sabotage.strokeDone = true;
     renderGame();
     syncGameState();
   } else if (action === "finish_turn" && game.phase === "draw" && isActiveDrawer) {
     finishTurnHost(!!p.guessed);
+  } else if (action === "summary_next" && game.phase === "summary") {
+    proceedAfterTurnSummary();
   } else if (action === "buzzer_press" && game.phase === "draw" && game.specialActive === "all") {
     if (senderTeamIdx >= 0 && !isActiveDrawer) {
       const member = lobbyPlayers.find((x) => x.id === clientId);
@@ -166,7 +454,7 @@ function getTeamIdxForClient(clientId) {
   return lp ? lp.team : -1;
 }
 
-function onMatchPlayerPresenceChanged(player) {
+function onMatchPlayerPresenceChanged() {
   if (game && document.getElementById("scrGame").classList.contains("active")) {
     renderGame();
     syncGameState();
@@ -226,17 +514,36 @@ function canDrawWithLimits() {
 }
 
 function startBoardGame() {
+  // Mode isolation: clear Impostor state completely so LocalWsServer never keeps stale activeDrawerId!
+  stopAllGameTimers();
+  imp = null;
+  if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
+
   const n = parseInt(document.getElementById("cfgTeams").value, 10);
   const teams = [];
 
   if (setupMode === "lan") {
     const emptyTeams = [];
     for (let i = 0; i < n; i++) {
-      const m = lobbyPlayers.filter((p) => p.team === i);
-      if (m.length === 0) emptyTeams.push(i + 1);
+      if (lobbyPlayers.filter((p) => p.team === i).length === 0) emptyTeams.push(i + 1);
     }
     if (emptyTeams.length > 0) {
       toast(`Asigna al menos 1 jugador al Equipo ${emptyTeams.join(", ")}`, "warn");
+      return;
+    }
+    if (selectedGameMode === "relay") {
+      const hasMulti = Array.from({ length: n }, (_, i) => lobbyPlayers.filter((p) => p.team === i).length).some((c) => c >= 2);
+      if (!hasMulti) {
+        toast("Consejo: Relevos 10s se disfruta mejor con ≥2 jugadores por equipo", "warn");
+      }
+    }
+  } else {
+    const emptyLocal = [];
+    for (let i = 0; i < n; i++) {
+      if (localPlayers.filter((p) => p.team === i).length === 0) emptyLocal.push(i + 1);
+    }
+    if (emptyLocal.length > 0) {
+      toast(`Agrega al menos 1 jugador al Equipo ${emptyLocal.join(", ")}`, "warn");
       return;
     }
   }
@@ -248,9 +555,13 @@ function startBoardGame() {
           name: p.name,
           online: p.online !== false
         }))
-      : [];
+      : localPlayers.filter((p) => p.team === i).map((p) => ({
+          id: p.id,
+          name: p.name,
+          online: true
+        }));
     teams.push({
-      name: (document.getElementById("teamName_" + i)?.value || `Equipo ${i + 1}`).trim(),
+      name: (document.getElementById("teamName_" + i)?.value || `Equipo ${i + 1}`).trim().slice(0, 24),
       color: TEAM_COLORS[i % TEAM_COLORS.length],
       members,
       drawerIdx: 0,
@@ -287,7 +598,8 @@ function startBoardGame() {
     strokesUsed: 0,
     sabotage: null,
     buzzer: null,
-    buzzerLockouts: {},
+    buzzerLockoutSec: {},
+    turnSummary: null,
     diceRolling: false,
     diceDisplay: "?",
     lastEvent: null
@@ -296,40 +608,47 @@ function startBoardGame() {
   clearCanvas(false);
   showScreen("scrGame");
   renderGame();
-  syncGameState({ clearDrawHistory: true });
+  syncGameState({ clearDrawHistory: true, clearImpHistory: true, clearSecrets: true });
 }
 
 function syncGameState(opts = {}) {
   if (!lanMode || !isLanHost || !game) return;
-  broadcastState(
-    {
-      screen: "game",
-      game,
-      lobbyPlayers,
-      museumGallery
-    },
-    opts
-  );
+  const payload = {
+    screen: "game",
+    game: buildPublicGameSnapshot(),
+    lobbyPlayers
+  };
+  if (opts.includeMuseum) {
+    payload.museumGallery = museumGallery;
+  }
+  broadcastState(payload, opts);
 }
 
 function applyRemoteGameState(nextGame) {
   const prevPhase = game ? game.phase : null;
   const prevDrawer = getCurrentDrawer();
   const prevDrawerId = prevDrawer ? prevDrawer.id : null;
+  const prevSabotage = game && game.sabotage ? game.sabotage.kind : null;
 
   game = nextGame;
   const curDrawer = getCurrentDrawer();
   const curDrawerId = curDrawer ? curDrawer.id : null;
 
-  // If relay or turn changed away from me while drawing, commit active stroke cleanly
   if (prevPhase === "draw" && prevDrawerId === myClientId && (game.phase !== "draw" || curDrawerId !== myClientId)) {
     forceFinishActiveStroke();
     exitDrawFs();
   }
-
   if (game.phase !== "draw" && prevPhase === "draw") {
     exitDrawFs();
-    clearCanvas(false);
+    if (game.phase !== "summary") clearCanvas(false);
+  }
+  if (game.phase === "dice") {
+    myLanSecret = null;
+  }
+
+  // Trigger sabotage shake animation
+  if (game.sabotage && game.sabotage.kind !== prevSabotage) {
+    triggerStageShake();
   }
 
   // Trigger audio/toast cues for new events
@@ -341,8 +660,9 @@ function applyRemoteGameState(nextGame) {
       showEventBanner(game.lastEvent.text, "warn");
     } else if (game.lastEvent.type === "sabotage") {
       playSabotageCue();
-      vibrate(70);
+      vibrate(75);
       showEventBanner(game.lastEvent.text, "err");
+      triggerStageShake();
     } else if (game.lastEvent.type === "steal") {
       beep(820, 0.14);
       toast(game.lastEvent.text, "warn");
@@ -359,7 +679,6 @@ function applyRemoteGameState(nextGame) {
   }
   renderGame();
 
-  // Auto-enter fullscreen on mobile when becoming drawer
   const newTurnKey = `${game.turnIdx}_${curDrawerId}_${game.phase}`;
   if (newTurnKey !== lastTurnKey) {
     lastTurnKey = newTurnKey;
@@ -373,17 +692,27 @@ function applyRemoteGameState(nextGame) {
   }
 }
 
+function triggerStageShake() {
+  const stage = document.getElementById("drawStage");
+  if (!stage) return;
+  stage.classList.remove("sabotage-hit");
+  void stage.offsetWidth;
+  stage.classList.add("sabotage-hit");
+  setTimeout(() => stage.classList.remove("sabotage-hit"), 450);
+}
+
 function applyRemoteTick(msg) {
   if (!game || game.phase !== "draw") return;
   if (typeof msg.timeLeft === "number") {
     game.timeLeft = msg.timeLeft;
-    if (game.timeLeft <= 5 && game.timeLeft > 0) beep(780, 0.05);
+    if (game.timeLeft <= 5 && game.timeLeft > 0) playTickCue();
   }
-  if (typeof msg.relayLeft === "number") {
-    game.relayLeft = msg.relayLeft;
-  }
+  if (typeof msg.relayLeft === "number") game.relayLeft = msg.relayLeft;
   if (game.sabotage && typeof msg.sabotageRemaining === "number") {
     game.sabotage.remainingSec = msg.sabotageRemaining;
+  }
+  if (msg.buzzerLockoutSec && typeof msg.buzzerLockoutSec === "object") {
+    game.buzzerLockoutSec = msg.buzzerLockoutSec;
   }
   updateTimerBadges();
 }
@@ -393,6 +722,7 @@ function updateTimerBadges() {
   const t = Math.max(0, game.timeLeft);
   const timerBadge = document.getElementById("timerBadge");
   const fsTimer = document.getElementById("fsTimer");
+  const offlineTimer = document.getElementById("offlineMediumTimer");
   const isUrgent = t <= 10;
 
   if (timerBadge) {
@@ -402,6 +732,10 @@ function updateTimerBadges() {
   if (fsTimer) {
     fsTimer.textContent = `${t}s`;
     fsTimer.className = isUrgent ? "badge err" : "badge warn";
+  }
+  if (offlineTimer) {
+    offlineTimer.textContent = `${t}s`;
+    offlineTimer.classList.toggle("urgent", isUrgent);
   }
 
   const relayBadge = document.getElementById("relayBadge");
@@ -427,6 +761,17 @@ function updateTimerBadges() {
       fillEl.style.width = `${pct}%`;
     }
   }
+
+  // Dynamic buzzer lockout button countdown (zero clock skew!)
+  if (game.specialActive === "all" && game.phase === "draw" && !game.buzzer) {
+    const btnBuzz = document.getElementById("btnBuzzer");
+    const myTeam = getMyTeamIdx();
+    const lockSec = (game.buzzerLockoutSec && game.buzzerLockoutSec[myTeam]) || 0;
+    if (btnBuzz) {
+      btnBuzz.disabled = lockSec > 0;
+      btnBuzz.textContent = lockSec > 0 ? `Bloqueado (${lockSec}s)` : "¡LO SÉ! (BUZZER)";
+    }
+  }
 }
 
 function showEventBanner(text, tone = "warn") {
@@ -448,6 +793,9 @@ function renderGame() {
   const drawerOffline = !!(drawer && drawer.online === false);
   const canDraw = isMyTurnToDraw();
   const canRoll = isMyTurnToRoll();
+  const secretWord = getBoardSecretWord();
+
+  document.body.classList.toggle("game-drawing", game.phase === "draw");
 
   document.getElementById("modeActiveBadge").textContent = MODE_NAMES[game.variant] || "Clásico";
   const turnBadge = document.getElementById("turnTeamBadge");
@@ -466,9 +814,7 @@ function renderGame() {
   ).join("");
 
   // Start (0) staging bar
-  const atStart = game.teams
-    .map((t, idx) => ({ t, idx }))
-    .filter((x) => x.t.pos === 0);
+  const atStart = game.teams.map((t, idx) => ({ t, idx })).filter((x) => x.t.pos === 0);
   const startStage = document.getElementById("startStage");
   if (startStage) {
     if (atStart.length > 0) {
@@ -496,8 +842,7 @@ function renderGame() {
       let arrow = "";
       if (tile.num < totalTiles) {
         const isRowEnd = (!reversed && colIdx === slice.length - 1) || (reversed && colIdx === 0);
-        if (isRowEnd) arrow = "↓";
-        else arrow = reversed ? "←" : "→";
+        arrow = isRowEnd ? "↓" : (reversed ? "←" : "→");
       }
       ordered.push({ tile, arrow });
     });
@@ -507,7 +852,7 @@ function renderGame() {
     const cls = t.special ? `tile special-${t.special}` : "tile";
     const toks = game.teams.map((tm, idx) => {
       if (tm.pos !== t.num) return "";
-      return `<span class="token ${idx === game.turnIdx ? "active-turn" : ""}" style="background:${tm.color}" title="${escapeHtml(tm.name)}">${escapeHtml(tm.name.charAt(0).toUpperCase())}</span>`;
+      return `<span class="token token-pop ${idx === game.turnIdx ? "active-turn" : ""}" style="background:${tm.color}" title="${escapeHtml(tm.name)}">${escapeHtml(tm.name.charAt(0).toUpperCase())}</span>`;
     }).join("");
     const meta = t.special ? SPECIAL_META[t.special] : null;
     return `<div class="${cls}">
@@ -530,16 +875,41 @@ function renderGame() {
     }
   }
 
+  // Turn summary overlay
+  const sumCard = document.getElementById("turnSummaryOverlay");
+  if (sumCard) {
+    if (game.phase === "summary" && game.turnSummary) {
+      const s = game.turnSummary;
+      sumCard.classList.add("open");
+      document.getElementById("sumBadge").textContent = s.guessed ? "¡Acertada!" : "Turno terminado";
+      document.getElementById("sumBadge").className = "badge " + (s.guessed ? "ok" : "warn");
+      document.getElementById("sumWord").textContent = s.word || "---";
+      document.getElementById("sumDelta").textContent = s.detail || "";
+      const sumImg = document.getElementById("sumImg");
+      if (sumImg) {
+        if (s.img) {
+          sumImg.src = s.img;
+          sumImg.style.display = "block";
+        } else {
+          sumImg.style.display = "none";
+        }
+      }
+      const nextBtn = document.getElementById("btnSummaryNext");
+      if (nextBtn) nextBtn.style.display = (!lanMode || isLanHost) ? "inline-flex" : "none";
+    } else {
+      sumCard.classList.remove("open");
+    }
+  }
+
   // Toggle panels
   const isDraw = game.phase === "draw";
-  document.getElementById("turnPanel").style.display = isDraw ? "none" : "flex";
+  document.getElementById("turnPanel").style.display = (isDraw || game.phase === "summary") ? "none" : "flex";
   document.getElementById("drawStage").style.display = isDraw ? "flex" : "none";
   document.getElementById("diceArea").style.display = game.phase === "dice" ? "flex" : "none";
   document.getElementById("auctionArea").style.display = game.phase === "auction" ? "flex" : "none";
   document.getElementById("spyArea").style.display = game.phase === "spy" ? "flex" : "none";
   document.getElementById("wordReadyArea").style.display = game.phase === "ready" ? "flex" : "none";
 
-  // Dice box
   const diceBox = document.getElementById("diceBox");
   diceBox.textContent = game.diceDisplay || "?";
   diceBox.classList.toggle("rolling", !!game.diceRolling);
@@ -569,7 +939,7 @@ function renderGame() {
       const isLastBidder = game.auctionHasBid && game.auctionTeamIdx === idx;
       const canBidThis = !isTvMode && (!lanMode || isLanHost || myTeam === idx);
       const disabled = game.auctionBid <= 1 || isLastBidder || !canBidThis;
-      return `<button class="btn btn-sm" style="background:${t.color}16;color:${t.color};border-color:${t.color};box-shadow:0 2px 0 ${t.color}"
+      return `<button type="button" class="btn btn-sm" style="background:${t.color}16;color:${t.color};border-color:${t.color};box-shadow:0 2px 0 ${t.color}"
         onclick="placeAuctionBid(${idx})" ${disabled ? "disabled" : ""}>
         ${escapeHtml(t.name)}: En ${Math.max(1, game.auctionBid - 1)}
       </button>`;
@@ -592,7 +962,6 @@ function renderGame() {
         spCallout.style.display = "none";
       }
     }
-
     document.getElementById("spyHint").textContent = canDraw
       ? "Es tu turno de dibujar. Toca el botón para ver tu palabra en secreto."
       : `Esperando a que ${drawerName} mire su palabra en su teléfono...`;
@@ -603,13 +972,23 @@ function renderGame() {
       ? "Memorízala antes de iniciar el reloj."
       : "Prepárate para adivinar en cuanto empiece el dibujo.";
     document.getElementById("catBadge").textContent = game.currentWord ? game.currentWord.cat : "Categoría";
-    document.getElementById("wordDisplay").textContent = canDraw && game.currentWord ? game.currentWord.word : "••••••";
+    document.getElementById("wordDisplay").textContent = canDraw && secretWord ? secretWord : "••••••";
     document.getElementById("btnWildSwap").style.display = canDraw ? "inline-flex" : "none";
     document.getElementById("btnWildSwap").disabled = !team.wildcards.swap || !canDraw;
     document.getElementById("btnStartDrawing").style.display = canDraw ? "inline-flex" : "none";
   } else if (game.phase === "draw") {
     const showCanvas = game.medium === "canvas" || game.medium === "mixed";
     document.getElementById("canvasWrap").style.display = showCanvas ? "block" : "none";
+    const offCard = document.getElementById("offlineMediumCard");
+    if (offCard) {
+      offCard.style.display = showCanvas ? "none" : "flex";
+      if (!showCanvas) {
+        document.getElementById("offlineMediumTitle").textContent =
+          game.medium === "paper" ? "Dibuja en papel y lápiz" : "Dibuja en tu pizarra física";
+        document.getElementById("offlineMediumCat").textContent = game.currentWord ? game.currentWord.cat : "Categoría";
+      }
+    }
+
     document.getElementById("drawToolsRow").style.display = (showCanvas && canDraw) ? "flex" : "none";
     document.getElementById("holdWordBtn").style.display = canDraw ? "inline-flex" : "none";
     document.getElementById("holdWordBtn").textContent = "Ver palabra";
@@ -623,21 +1002,13 @@ function renderGame() {
     document.getElementById("btnGuessed").style.display = canJudge ? "inline-flex" : "none";
     document.getElementById("btnMissed").style.display = canJudge ? "inline-flex" : "none";
 
-    // Undo/Clear disabled during stroke limits (Subasta or Un Solo Trazo)
-    const limitLock = game.strokeLimit > 0 || (game.sabotage && game.sabotage.kind === "onestroke");
-    document.getElementById("btnUndo").disabled = !!limitLock;
-    document.getElementById("btnClear").disabled = !!limitLock;
+    if (typeof syncUndoRedoUI === "function") syncUndoRedoUI();
 
-    // Blind mode mask only hides drawer's canvas!
     const wrap = document.getElementById("canvasWrap");
-    if (game.variant === "blind" && canDraw && !blindPeek) {
-      wrap.classList.add("blind-active");
-    } else {
-      wrap.classList.remove("blind-active");
-    }
+    if (game.variant === "blind" && canDraw && !blindPeek) wrap.classList.add("blind-active");
+    else wrap.classList.remove("blind-active");
     document.getElementById("btnBlindReveal").style.display = (game.variant === "blind" && !lanMode) ? "inline-flex" : "none";
 
-    // Stroke limit badge
     const limBadge = document.getElementById("strokeLimitBadge");
     if (game.sabotage && game.sabotage.kind === "onestroke") {
       limBadge.style.display = "inline-flex";
@@ -653,14 +1024,13 @@ function renderGame() {
     syncToolActiveUI();
 
     const myTeam = getMyTeamIdx();
-    const canSabotage = !isTvMode && !game.sabotage && (
+    const canSabotage = showCanvas && !isTvMode && !game.sabotage && (
       !lanMode
         ? team.wildcards.sabotage
         : (myTeam >= 0 && myTeam !== game.turnIdx && game.teams[myTeam] && game.teams[myTeam].wildcards.sabotage)
     );
     document.getElementById("btnSabotageLive").style.display = canSabotage ? "inline-flex" : "none";
 
-    // Buzzer (TODOS JUEGAN)
     const isAllPlay = game.specialActive === "all";
     document.getElementById("buzzerBox").style.display = isAllPlay ? "flex" : "none";
     if (isAllPlay) {
@@ -672,12 +1042,8 @@ function renderGame() {
           `${game.buzzer.playerName} (${game.teams[game.buzzer.teamIdx]?.name || "Equipo"}) tocó primero`;
         document.getElementById("buzzerJudgeBtns").style.display = canJudge ? "flex" : "none";
       } else {
-        const lockedUntil = (game.buzzerLockouts && game.buzzerLockouts[myTeam]) || 0;
-        const locked = Date.now() < lockedUntil;
         const showBuzz = (!canDraw && !isTvMode) || !lanMode;
         btnBuzz.style.display = showBuzz ? "block" : "none";
-        btnBuzz.disabled = locked;
-        btnBuzz.textContent = locked ? "Bloqueado (espera...)" : "¡LO SÉ! (BUZZER)";
         document.getElementById("buzzerResult").style.display = "none";
       }
     }
@@ -703,7 +1069,7 @@ function rollVirtualDiceHost() {
   const max = game.diceType === "virtual4" ? 4 : 6;
   game.diceRolling = true;
   game.diceDisplay = "…";
-  beep(420, 0.06);
+  playDiceCue();
   vibrate(20);
   renderGame();
   syncGameState();
@@ -713,10 +1079,16 @@ function rollVirtualDiceHost() {
     const val = Math.floor(Math.random() * max) + 1;
     game.diceRolling = false;
     game.diceDisplay = String(val);
+    const box = document.getElementById("diceBox");
+    if (box) {
+      box.classList.remove("landed");
+      void box.offsetWidth;
+      box.classList.add("landed");
+    }
     beep(680, 0.1);
     vibrate(35);
     applyDiceHost(val);
-  }, 480);
+  }, 540);
 }
 
 function applyDice(val) {
@@ -741,14 +1113,16 @@ function applyDiceHost(val) {
     ? Math.max(15, Math.floor(game.baseTime / 2))
     : game.baseTime;
   game.relayLeft = 10;
-  game.currentWord = game.specialActive === "challenge"
-    ? pickWord("Difícil")
-    : pickWord();
+
+  const picked = game.specialActive === "challenge" ? pickWord("Difícil") : pickWord();
+  hostBoardWord = picked.word;
+  game.currentWord = { cat: picked.cat, word: picked.word };
   game.strokeLimit = 0;
   game.strokesUsed = 0;
   game.sabotage = null;
   game.buzzer = null;
-  game.buzzerLockouts = {};
+  game.buzzerLockoutSec = {};
+  game.turnSummary = null;
 
   if (game.variant === "auction") {
     game.auctionBid = 8;
@@ -761,7 +1135,7 @@ function applyDiceHost(val) {
     game.phase = "spy";
   }
   renderGame();
-  syncGameState();
+  syncGameState({ clearSecrets: true });
 }
 
 function placeAuctionBid(teamIdx) {
@@ -777,11 +1151,7 @@ function placeAuctionBidHost(teamIdx) {
   if (game.auctionBid <= 1) return;
   if (game.auctionHasBid && game.auctionTeamIdx === teamIdx) return;
 
-  if (game.auctionHasBid) {
-    game.auctionRunnerUpIdx = game.auctionTeamIdx;
-  } else {
-    game.auctionRunnerUpIdx = (teamIdx + 1) % game.teams.length;
-  }
+  game.auctionRunnerUpIdx = game.auctionHasBid ? game.auctionTeamIdx : ((teamIdx + 1) % game.teams.length);
   game.auctionBid--;
   game.auctionHasBid = true;
   game.auctionTeamIdx = teamIdx;
@@ -814,6 +1184,7 @@ function revealWordCardHost() {
   if (!game || game.phase !== "spy") return;
   game.phase = "ready";
   beep(560, 0.08);
+  sendActiveBoardSecretIfMatch();
   renderGame();
   syncGameState();
 }
@@ -834,7 +1205,10 @@ function useWildcardHost(type) {
   team.wildcards[type] = false;
   vibrate(25);
   if (type === "swap") {
-    game.currentWord = game.specialActive === "challenge" ? pickWord("Difícil") : pickWord();
+    const picked = game.specialActive === "challenge" ? pickWord("Difícil") : pickWord();
+    hostBoardWord = picked.word;
+    game.currentWord = { cat: picked.cat, word: picked.word };
+    sendActiveBoardSecretIfMatch();
     toast("Palabra cambiada", "ok");
   } else if (type === "time") {
     game.timeLeft += 15;
@@ -865,6 +1239,7 @@ function beginDrawingTurnHost() {
   game.strokesUsed = 0;
   game.relayLeft = 10;
   clearCanvas(true);
+  sendActiveBoardSecretIfMatch();
   renderGame();
   if (window.innerWidth <= 900 && isMyTurnToDraw() && (game.medium === "canvas" || game.medium === "mixed")) {
     enterDrawFs();
@@ -880,11 +1255,8 @@ function onLocalStrokeCompleted() {
     game.sabotage.strokeDone = true;
   }
   renderGame();
-  if (lanMode && !isLanHost) {
-    sendAction("stroke_done");
-  } else if (isLanHost) {
-    syncGameState();
-  }
+  if (lanMode && !isLanHost) sendAction("stroke_done");
+  else if (isLanHost) syncGameState();
 }
 
 /* ===================== FULLSCREEN CONTROLS ===================== */
@@ -914,14 +1286,14 @@ function toggleDrawFs() {
 function syncFsButtonLabel() {
   const btn = document.getElementById("btnDrawFs");
   if (!btn) return;
-  const isFs = document.body.classList.contains("mobile-draw-fs");
-  btn.textContent = isFs ? "Minimizar" : "Pantalla completa";
+  btn.textContent = document.body.classList.contains("mobile-draw-fs") ? "Minimizar" : "Pantalla completa";
 }
 
 function showHoldWord(show) {
-  if (!game || !game.currentWord || !isMyTurnToDraw()) return;
+  if (!game || !isMyTurnToDraw()) return;
   const btn = document.getElementById("holdWordBtn");
-  if (btn) btn.textContent = show ? game.currentWord.word : "Ver palabra";
+  const w = getBoardSecretWord();
+  if (btn) btn.textContent = show && w ? w : "Ver palabra";
 }
 
 /* ===================== AUTHORITATIVE TIMER (HOST / LOCAL ONLY) ===================== */
@@ -941,8 +1313,17 @@ function startTimer() {
     if (game.buzzer) return;
 
     game.timeLeft = Math.max(0, game.timeLeft - 1);
-
     let needFullSync = false;
+
+    // Decrement buzzer lockouts (zero clock skew!)
+    if (game.buzzerLockoutSec) {
+      Object.keys(game.buzzerLockoutSec).forEach((k) => {
+        if (game.buzzerLockoutSec[k] > 0) {
+          game.buzzerLockoutSec[k] = Math.max(0, game.buzzerLockoutSec[k] - 1);
+          if (game.buzzerLockoutSec[k] === 0) delete game.buzzerLockoutSec[k];
+        }
+      });
+    }
 
     if (game.sabotage && game.sabotage.kind !== "onestroke") {
       game.sabotage.remainingSec = Math.max(0, (game.sabotage.remainingSec || 0) - 1);
@@ -953,27 +1334,27 @@ function startTimer() {
       }
     }
 
+    // Relevos 10s works cleanly in BOTH LAN AND Local single-phone mode!
     if (game.variant === "relay" && game.timeLeft > 0) {
       game.relayLeft = Math.max(0, (game.relayLeft ?? 10) - 1);
       if (game.relayLeft <= 0) {
         game.relayLeft = 10;
         const team = game.teams[game.turnIdx];
+        let msg = "¡RELEVO! Pasa el teléfono";
         if (team && team.members && team.members.length > 1) {
           forceFinishActiveStroke();
           rotateToNextOnlineDrawer(team);
-          if (!isMyTurnToDraw()) {
-            exitDrawFs();
-          } else if (window.innerWidth <= 900 && (game.medium === "canvas" || game.medium === "mixed")) {
-            enterDrawFs();
-          }
+          if (!isMyTurnToDraw()) exitDrawFs();
+          else if (window.innerWidth <= 900 && (game.medium === "canvas" || game.medium === "mixed")) enterDrawFs();
           const nextDrawer = getCurrentDrawer();
-          const msg = `¡RELEVO! Ahora dibuja ${nextDrawer ? nextDrawer.name : team.name}`;
-          game.lastEvent = { id: Date.now(), type: "relay", text: msg };
-          playRelayCue();
-          vibrate(60);
-          showEventBanner(msg, "warn");
-          needFullSync = true;
+          msg = `¡RELEVO! Ahora dibuja ${nextDrawer ? nextDrawer.name : team.name}`;
+          sendActiveBoardSecretIfMatch();
         }
+        game.lastEvent = { id: Date.now(), type: "relay", text: msg };
+        playRelayCue();
+        vibrate(65);
+        showEventBanner(msg, "warn");
+        needFullSync = true;
       }
     }
 
@@ -986,17 +1367,16 @@ function startTimer() {
       broadcastTick({
         timeLeft: game.timeLeft,
         relayLeft: game.relayLeft,
-        sabotageRemaining: game.sabotage ? game.sabotage.remainingSec : null
+        sabotageRemaining: game.sabotage ? game.sabotage.remainingSec : null,
+        buzzerLockoutSec: game.buzzerLockoutSec || {}
       });
     }
 
-    if (game.timeLeft <= 5 && game.timeLeft > 0) {
-      beep(780, 0.06);
-    }
+    if (game.timeLeft <= 5 && game.timeLeft > 0) playTickCue();
     if (game.timeLeft <= 0) {
       clearInterval(timerInt);
       timerInt = null;
-      beep(240, 0.35, "sawtooth");
+      beep(240, 0.3, "triangle", 0.11);
       vibrate(120);
       toast("¡Se acabó el tiempo!", "err");
       finishTurnHost(false);
@@ -1021,6 +1401,7 @@ function skipOfflineDrawer() {
   const team = game.teams[game.turnIdx];
   if (team && team.members && team.members.length > 1) {
     rotateToNextOnlineDrawer(team);
+    sendActiveBoardSecretIfMatch();
     const d = getCurrentDrawer();
     game.lastEvent = { id: Date.now(), type: "info", text: `Turno pasado a ${d ? d.name : team.name}` };
     renderGame();
@@ -1034,6 +1415,10 @@ function skipOfflineDrawer() {
 function openSabotageModal() {
   if (game && game.sabotage) {
     toast("Ya hay un sabotaje activo", "warn");
+    return;
+  }
+  if (game && game.medium !== "canvas" && game.medium !== "mixed") {
+    toast("Los sabotajes de lienzo aplican solo al modo virtual", "warn");
     return;
   }
   document.getElementById("sabotageModal").classList.add("open");
@@ -1081,6 +1466,7 @@ function applySabotageHost(kind, byTeam) {
   playSabotageCue();
   vibrate(80);
   showEventBanner(msg, "err");
+  triggerStageShake();
   renderGame();
   syncGameState();
 }
@@ -1104,31 +1490,24 @@ function applyLocalSabotageUI(canDraw) {
   };
   txt.textContent = labels[game.sabotage.kind] || "Sabotaje activo";
   ban.classList.add("active");
-  if (game.sabotage.kind === "inverted" && canDraw) {
-    wrap.classList.add("inverted");
-  }
+  if (game.sabotage.kind === "inverted" && canDraw) wrap.classList.add("inverted");
 }
 
 /* ===================== BUZZER (TODOS JUEGAN) ===================== */
 function pressBuzzer() {
   if (!game || game.phase !== "draw" || game.specialActive !== "all" || game.buzzer) return;
   const myTeam = Math.max(0, getMyTeamIdx());
-  const lockedUntil = (game.buzzerLockouts && game.buzzerLockouts[myTeam]) || 0;
-  if (Date.now() < lockedUntil) return;
+  if ((game.buzzerLockoutSec && game.buzzerLockoutSec[myTeam]) > 0) return;
 
   beep(980, 0.14);
   vibrate(50);
-  if (lanMode && !isLanHost) {
-    sendAction("buzzer_press");
-  } else {
-    handleBuzzerHost(myTeam, getMyName());
-  }
+  if (lanMode && !isLanHost) sendAction("buzzer_press");
+  else handleBuzzerHost(myTeam, getMyName());
 }
 
 function handleBuzzerHost(teamIdx, playerName) {
   if (!game || game.buzzer) return;
-  const lockedUntil = (game.buzzerLockouts && game.buzzerLockouts[teamIdx]) || 0;
-  if (Date.now() < lockedUntil) return;
+  if ((game.buzzerLockoutSec && game.buzzerLockoutSec[teamIdx]) > 0) return;
   game.buzzer = { teamIdx, playerName };
   game.lastEvent = { id: Date.now(), type: "buzzer", text: `${playerName} tocó el buzzer` };
   renderGame();
@@ -1152,34 +1531,35 @@ function resolveBuzzerHost(correct) {
     const winnerTeam = game.teams[game.buzzer.teamIdx];
     winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
     winnerTeam.hits++;
+    const playerName = game.buzzer.playerName;
     game.buzzer = null;
-    captureToMuseum(true);
+    const art = captureToMuseum(true);
     if (winnerTeam.pos >= game.tiles.length) {
       triggerVictory(winnerTeam);
       return;
     }
-    advanceToNextTurn();
+    showTurnSummaryHost(true, `${playerName} (${winnerTeam.name}) +${game.pendingSteps} casillas`, art);
   } else {
     const failedTeam = game.buzzer.teamIdx;
-    if (!game.buzzerLockouts) game.buzzerLockouts = {};
-    game.buzzerLockouts[failedTeam] = Date.now() + 4000;
+    if (!game.buzzerLockoutSec) game.buzzerLockoutSec = {};
+    game.buzzerLockoutSec[failedTeam] = 4;
     game.buzzer = null;
-    toast("Falló: sigue el dibujo...", "warn");
+    toast("Falló: bloqueo de 4s para ese equipo", "warn");
     renderGame();
     syncGameState();
   }
 }
 
-/* ===================== MUSEUM CAPTURE & FINISH TURN ===================== */
+/* ===================== MUSEUM CAPTURE, SUMMARY & FINISH TURN ===================== */
 function captureToMuseum(guessed) {
   try {
-    if (!game || !game.currentWord || strokes.length === 0) return;
+    if (!game || !hostBoardWord || strokes.length === 0) return null;
     const drawer = getCurrentDrawer();
     const team = game.teams[game.turnIdx];
     const dataUrl = renderStrokesToDataUrl(strokes, 480, 360);
     const item = {
       id: "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5),
-      word: game.currentWord.word,
+      word: hostBoardWord,
       author: drawer ? drawer.name : team.name,
       teamColor: team.color,
       guessed: !!guessed,
@@ -1188,7 +1568,10 @@ function captureToMuseum(guessed) {
     museumGallery.push(item);
     if (museumGallery.length > 12) museumGallery.shift();
     broadcastMuseumItem(item);
-  } catch (e) {}
+    return dataUrl;
+  } catch (e) {
+    return null;
+  }
 }
 
 function mergeMuseumItem(item) {
@@ -1196,9 +1579,7 @@ function mergeMuseumItem(item) {
   if (museumGallery.some((x) => x.id === item.id)) return;
   museumGallery.push(item);
   if (museumGallery.length > 12) museumGallery.shift();
-  if (document.getElementById("scrWin").classList.contains("active")) {
-    renderMuseum();
-  }
+  if (document.getElementById("scrWin").classList.contains("active")) renderMuseum();
 }
 
 function setMuseumGalleryFromSync(list) {
@@ -1220,9 +1601,11 @@ function finishTurnHost(guessed) {
   timerInt = null;
   forceFinishActiveStroke();
   exitDrawFs();
-  captureToMuseum(guessed);
+  const art = captureToMuseum(guessed);
 
   const team = game.teams[game.turnIdx];
+  let detail = `${team.name} no avanzó este turno`;
+
   if (guessed) {
     beep(880, 0.16);
     vibrate(40);
@@ -1230,12 +1613,13 @@ function finishTurnHost(guessed) {
     let bonus = 0;
     if (game.specialActive === "flash") bonus = 1;
     else if (game.specialActive === "challenge") bonus = 2;
+    const totalGain = (game.pendingSteps * mult) + bonus;
 
-    team.pos = Math.min(game.tiles.length, team.pos + (game.pendingSteps * mult) + bonus);
+    team.pos = Math.min(game.tiles.length, team.pos + totalGain);
     team.hits++;
+    detail = `${team.name} +${totalGain} ${totalGain === 1 ? "casilla" : "casillas"}`;
 
     if (game.specialActive === "steal") {
-      // Steal 1 tile from highest-positioned rival team > 0
       let victim = null;
       game.teams.forEach((other, idx) => {
         if (idx === game.turnIdx || other.pos <= 0) return;
@@ -1243,9 +1627,8 @@ function finishTurnHost(guessed) {
       });
       if (victim) {
         victim.pos = Math.max(0, victim.pos - 1);
-        const msg = `¡ROBO! ${team.name} le quitó 1 casilla a ${victim.name}`;
-        game.lastEvent = { id: Date.now(), type: "steal", text: msg };
-        toast(msg, "warn");
+        detail += ` · ¡ROBO -1 a ${victim.name}!`;
+        game.lastEvent = { id: Date.now(), type: "steal", text: `¡ROBO! ${team.name} le quitó 1 casilla a ${victim.name}` };
       }
     }
 
@@ -1261,9 +1644,7 @@ function finishTurnHost(guessed) {
         : (game.turnIdx + 1) % game.teams.length;
       const rival = game.teams[rivalIdx];
       rival.pos = Math.min(game.tiles.length, rival.pos + 2);
-      const msg = `Subasta fallida: +2 para ${rival.name}`;
-      game.lastEvent = { id: Date.now(), type: "info", text: msg };
-      toast(msg, "warn");
+      detail = `Subasta fallida: +2 para ${rival.name}`;
       if (rival.pos >= game.tiles.length) {
         triggerVictory(rival);
         return;
@@ -1271,6 +1652,34 @@ function finishTurnHost(guessed) {
     }
   }
 
+  showTurnSummaryHost(guessed, detail, art);
+}
+
+function showTurnSummaryHost(guessed, detail, art) {
+  game.phase = "summary";
+  game.turnSummary = {
+    guessed: !!guessed,
+    word: hostBoardWord || "---",
+    detail,
+    img: art || null
+  };
+  clearTimeout(summaryTimer);
+  summaryTimer = setTimeout(() => {
+    proceedAfterTurnSummary();
+  }, 2900);
+  renderGame();
+  syncGameState();
+}
+
+function proceedAfterTurnSummary() {
+  if (lanMode && !isLanHost) {
+    sendAction("summary_next");
+    return;
+  }
+  if (!game || game.phase !== "summary") return;
+  clearTimeout(summaryTimer);
+  summaryTimer = null;
+  game.turnSummary = null;
   advanceToNextTurn();
 }
 
@@ -1286,19 +1695,23 @@ function advanceToNextTurn() {
   game.relayLeft = 10;
   game.sabotage = null;
   game.buzzer = null;
-  game.buzzerLockouts = {};
+  game.buzzerLockoutSec = {};
   game.strokeLimit = 0;
   game.strokesUsed = 0;
   game.diceRolling = false;
   game.diceDisplay = "?";
+  game.turnSummary = null;
+  hostBoardWord = "";
+  myLanSecret = null;
   clearCanvas(true);
   renderGame();
-  syncGameState({ clearDrawHistory: true });
+  syncGameState({ clearDrawHistory: true, clearSecrets: true });
 }
 
 function triggerVictory(team) {
+  stopAllGameTimers();
   const title = `¡${team.name} gana!`;
-  const stats = `Aciertos totales: ${team.hits} · ${museumGallery.length} obras en el museo`;
+  const stats = `Aciertos totales: ${team.hits} · ${museumGallery.length} ${museumGallery.length === 1 ? "obra" : "obras"} en el museo`;
   lastWinPayload = { title, stats };
   if (lanMode && isLanHost) {
     broadcastState({
@@ -1306,15 +1719,15 @@ function triggerVictory(team) {
       win: lastWinPayload,
       lobbyPlayers,
       museumGallery
-    });
+    }, { clearSecrets: true });
   }
   showWinScreen(title, stats);
 }
 
 function showWinScreen(title, stats) {
-  clearInterval(timerInt);
-  timerInt = null;
+  stopAllGameTimers();
   exitDrawFs();
+  document.body.classList.remove("game-drawing");
   document.getElementById("winTitle").textContent = title;
   document.getElementById("winStats").textContent = stats;
   renderMuseum();
@@ -1336,24 +1749,55 @@ function renderMuseum() {
       <img src="${m.img}" alt="${escapeHtml(m.word)}">
       <div class="museum-meta">
         <strong style="font-size:0.86rem">${escapeHtml(m.word)}</strong>
-        <span class="subtitle" style="font-size:0.73rem">Por ${escapeHtml(m.author)} · ${m.guessed ? "Acertada" : "Sin acertar"}</span>
-        <button class="btn btn-sm" style="margin-top:5px" onclick="downloadMuseumItem(${idx})">Guardar PNG</button>
+        <span class="subtitle" style="font-size:0.73rem">Por ${escapeHtml(m.author)} · ${m.guessed ? "Acertada" : "Casi"}</span>
+        <button type="button" class="btn btn-sm" style="margin-top:5px" onclick="downloadMuseumItem(${idx})">Compartir PNG</button>
       </div>
     </div>`
   ).join("");
 }
 
-function downloadMuseumItem(idx) {
+function loadImageAsync(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function downloadMuseumItem(idx) {
   const m = museumGallery[idx];
   if (!m) return;
+  const imgEl = await loadImageAsync(m.img);
+  const cardDataUrl = renderMuseumShareCard({ ...m, imgEl });
+  const filename = `drawdle-${m.word.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.png`;
+
+  const pl = typeof getPlugin === "function" ? getPlugin() : null;
+  if (pl && typeof pl.shareFile === "function") {
+    try {
+      await pl.shareFile({
+        base64: cardDataUrl,
+        filename,
+        mimeType: "image/png",
+        title: `Drawdle · ${m.word}`
+      });
+      return;
+    } catch (_) {}
+  }
+
   const a = document.createElement("a");
-  a.href = m.img;
-  a.download = `drawdle-${m.word.toLowerCase().replace(/\s+/g, "-")}.png`;
+  a.href = cardDataUrl;
+  a.download = filename;
   a.click();
 }
 
 function returnHomeFromWin() {
   stopConfetti();
+  stopAllGameTimers();
+  game = null;
+  imp = null;
+  myLanSecret = null;
+  document.body.classList.remove("game-drawing");
   if (lanMode && isLanHost) {
     broadcastLobbyState();
     renderLobby();
@@ -1365,10 +1809,46 @@ function returnHomeFromWin() {
   }
 }
 
+/* ===================== CONFIRMATION MODAL & HARDWARE BACK ===================== */
+function openConfirmModal(title, desc, okLabel, onConfirm) {
+  confirmCallback = onConfirm;
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmDesc").textContent = desc;
+  document.getElementById("btnConfirmOk").textContent = okLabel || "Confirmar";
+  document.getElementById("confirmModal").classList.add("open");
+}
+
+function closeConfirmModal() {
+  confirmCallback = null;
+  document.getElementById("confirmModal").classList.remove("open");
+}
+
+function acceptConfirmModal() {
+  const cb = confirmCallback;
+  closeConfirmModal();
+  if (typeof cb === "function") cb();
+}
+
 function confirmExit() {
+  const msg = (lanMode && isLanHost)
+    ? "Volverás a la sala de espera y terminará la partida actual para todos."
+    : (lanMode ? "Saldrás de la partida y de la sala LAN." : "Se perderá el progreso de la partida actual.");
+  openConfirmModal("¿Salir de la partida?", msg, "Sí, salir", () => {
+    confirmExitImmediate();
+  });
+}
+
+function confirmExitImmediate() {
   stopAllGameTimers();
   exitDrawFs();
   stopConfetti();
+  game = null;
+  imp = null;
+  hostBoardWord = "";
+  hostImpWord = "";
+  hostImpImpostorId = "";
+  myLanSecret = null;
+  document.body.classList.remove("game-drawing");
   if (lanMode && isLanHost) {
     broadcastLobbyState();
     renderLobby();
@@ -1380,8 +1860,56 @@ function confirmExit() {
   }
 }
 
+function handleHardwareBack() {
+  // 1. Close topmost open modal
+  const openModals = document.querySelectorAll(".modal-backdrop.open");
+  if (openModals.length > 0) {
+    openModals[openModals.length - 1].classList.remove("open");
+    return;
+  }
+  // 2. Exit fullscreen draw mode
+  if (document.body.classList.contains("mobile-draw-fs")) {
+    exitDrawFs();
+    return;
+  }
+  // 3. Screen-specific back navigation
+  const active = document.querySelector(".screen.active");
+  const id = active ? active.id : "scrHome";
+  if (id === "scrGame" || id === "scrImpostor") {
+    confirmExit();
+  } else if (id === "scrWin") {
+    returnHomeFromWin();
+  } else if (id === "scrSetup") {
+    backFromSetup();
+  } else if (id === "scrLobby") {
+    if (lanMode && isLanHost) {
+      openConfirmModal("¿Cerrar servidor LAN?", "Todos los invitados serán desconectados de la sala.", "Cerrar sala", () => leaveLobby());
+    } else {
+      leaveLobby();
+    }
+  } else if (id === "scrLan") {
+    showScreen("scrHome");
+  } else {
+    // Home: double-back to minimize cleanly
+    const now = Date.now();
+    if (now - lastBackPressAt < 2000) {
+      const pl = typeof getPlugin === "function" ? getPlugin() : null;
+      if (pl && typeof pl.minimizeApp === "function") pl.minimizeApp().catch(() => {});
+    } else {
+      lastBackPressAt = now;
+      toast("Pulsa Atrás otra vez para minimizar Drawdle");
+    }
+  }
+}
+
+window.addEventListener("drawdle:back", handleHardwareBack);
+
 /* ===================== EL IMPOSTOR (ARTISTA FALSO) ===================== */
 function startImpostorGame() {
+  stopAllGameTimers();
+  game = null; // Mode isolation!
+  clearCanvas(false);
+
   let players = [];
   if (setupMode === "lan") {
     players = lobbyPlayers
@@ -1393,14 +1921,10 @@ function startImpostorGame() {
         online: p.online !== false
       }));
   } else {
-    const raw = document.getElementById("impostorLocalNames").value
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    players = raw.slice(0, 8).map((name, i) => ({
-      id: "loc_" + i,
-      name,
-      color: IMPOSTOR_COLORS[i % IMPOSTOR_COLORS.length],
+    players = localPlayers.slice(0, 8).map((p, idx) => ({
+      id: p.id,
+      name: p.name,
+      color: IMPOSTOR_COLORS[idx % IMPOSTOR_COLORS.length],
       online: true
     }));
   }
@@ -1412,36 +1936,35 @@ function startImpostorGame() {
 
   const wordObj = pickWord();
   const impostorIdx = Math.floor(Math.random() * players.length);
+  hostImpWord = wordObj.word;
+  hostImpImpostorId = players[impostorIdx].id;
   resetImpCanvasLocal();
 
   imp = {
     mode: setupMode,
     players,
-    impostorId: players[impostorIdx].id,
-    word: wordObj.word,
+    impostorId: setupMode === "local" ? hostImpImpostorId : null,
+    word: setupMode === "local" ? hostImpWord : null,
     cat: wordObj.cat,
     phase: setupMode === "lan" ? "draw" : "reveal",
     revealIdx: 0,
+    localVoteIdx: 0,
     round: 1,
     turnIdx: 0,
     votes: {}
   };
 
   showScreen("scrImpostor");
+  syncImpostorState({ clearDrawHistory: true, clearImpHistory: true, clearSecrets: true });
+  if (setupMode === "lan") {
+    players.forEach((p) => sendImpostorSecretTo(p.id));
+  }
   renderImpostor();
-  syncImpostorState({ clearImpHistory: true });
 }
 
 function syncImpostorState(opts = {}) {
   if (!lanMode || !isLanHost || !imp) return;
-  broadcastState(
-    {
-      screen: "impostor",
-      imp,
-      lobbyPlayers
-    },
-    opts
-  );
+  broadcastState({ screen: "impostor", imp: buildPublicImpSnapshot(), lobbyPlayers }, opts);
 }
 
 function applyRemoteImpostorState(nextImp) {
@@ -1463,11 +1986,8 @@ function applyRemoteImpostorState(nextImp) {
 }
 
 function onLocalImpStrokeDone() {
-  // Single authority: ONLY Host (or Local mode) advances the turn!
   if (!imp || imp.phase !== "draw") return;
-  if (imp.mode === "local" || isLanHost) {
-    advanceImpTurn();
-  }
+  if (imp.mode === "local" || isLanHost) advanceImpTurn();
 }
 
 function advanceImpTurn() {
@@ -1476,7 +1996,10 @@ function advanceImpTurn() {
   if (imp.turnIdx >= imp.players.length) {
     imp.turnIdx = 0;
     imp.round++;
-    if (imp.round > 2) imp.phase = "vote";
+    if (imp.round > 2) {
+      imp.phase = "vote";
+      imp.localVoteIdx = 0;
+    }
   }
   beep(640, 0.08);
   renderImpostor();
@@ -1492,7 +2015,6 @@ function renderImpostor() {
   document.getElementById("impVoteCard").style.display = imp.phase === "vote" ? "flex" : "none";
   document.getElementById("impResultCard").style.display = imp.phase === "result" ? "flex" : "none";
 
-  // Player color legend
   const legend = document.getElementById("impLegend");
   if (legend) {
     legend.innerHTML = imp.players.map((p, idx) =>
@@ -1511,19 +2033,22 @@ function renderImpostor() {
   } else if (imp.phase === "draw") {
     const cur = imp.players[imp.turnIdx];
     const isMy = imp.mode === "local" || (!isTvMode && cur && cur.id === myClientId);
-    const amImpostor = imp.mode === "lan" && !isTvMode && myClientId === imp.impostorId;
-
+    const roleSecret = getImpRoleSecret();
     const secretBadge = document.getElementById("impWordBanner");
+
     if (imp.mode === "lan") {
       if (isTvMode) {
         secretBadge.textContent = `Modo TV · Categoría: ${imp.cat}`;
         secretBadge.className = "badge neutral";
-      } else if (amImpostor) {
+      } else if (roleSecret && roleSecret.isImpostor) {
         secretBadge.textContent = `ERES EL IMPOSTOR · Categoría: ${imp.cat}`;
         secretBadge.className = "badge err";
-      } else {
-        secretBadge.textContent = `Palabra: ${imp.word} (${imp.cat})`;
+      } else if (roleSecret && roleSecret.word) {
+        secretBadge.textContent = `Palabra: ${roleSecret.word} (${imp.cat})`;
         secretBadge.className = "badge ok";
+      } else {
+        secretBadge.textContent = `Categoría: ${imp.cat}`;
+        secretBadge.className = "badge neutral";
       }
     } else {
       secretBadge.textContent = `Categoría: ${imp.cat}`;
@@ -1531,28 +2056,41 @@ function renderImpostor() {
     }
 
     document.getElementById("impTurnText").textContent = isMy
-      ? "Tu turno de trazar"
+      ? (imp.mode === "local" ? `Turno de ${cur.name}` : "Tu turno de trazar")
       : `Turno de ${cur ? cur.name : "..."}`;
     document.getElementById("impDrawHint").textContent = isMy
       ? "Haz 1 solo trazo continuo. Al soltar pasa automáticamente al siguiente."
       : `Esperando el trazo de ${cur ? cur.name : "..."}...`;
 
     const skipBtn = document.getElementById("btnImpSkipOffline");
-    if (skipBtn) {
-      skipBtn.style.display = (lanMode && isLanHost && cur && cur.online === false) ? "inline-flex" : "none";
-    }
+    if (skipBtn) skipBtn.style.display = (lanMode && isLanHost && cur && cur.online === false) ? "inline-flex" : "none";
     resizeImpCanvas(false);
   } else if (imp.phase === "vote") {
     const totalVoters = imp.players.length;
     const voteCount = Object.keys(imp.votes || {}).length;
+    const allLocalVoted = imp.mode === "local" && voteCount >= totalVoters;
     document.getElementById("impVoteProgress").textContent = `Votos: ${voteCount}/${totalVoters}`;
+
+    const voterBanner = document.getElementById("impVoterBanner");
+    if (voterBanner) {
+      if (imp.mode === "local") {
+        voterBanner.style.display = "block";
+        voterBanner.textContent = allLocalVoted
+          ? "¡Todos votaron! Listo para revelar al impostor."
+          : `Voto de ${imp.players[imp.localVoteIdx]?.name || "Jugador"} (${voteCount + 1}/${totalVoters})`;
+      } else {
+        voterBanner.style.display = "none";
+      }
+    }
+
     const myVoted = imp.votes && imp.votes[myClientId];
+    const currentLocalVoterId = imp.mode === "local" && !allLocalVoted ? imp.players[imp.localVoteIdx]?.id : null;
 
     document.getElementById("impVoteList").innerHTML = imp.players.map((p) => {
       const count = Object.values(imp.votes || {}).filter((v) => v === p.id).length;
-      const isSelf = imp.mode === "lan" && p.id === myClientId;
-      const disabled = (imp.mode === "lan" && (isTvMode || !!myVoted || isSelf));
-      return `<button class="btn btn-block imp-vote-btn" onclick="castImpVote('${escapeHtml(p.id)}')" ${disabled ? "disabled" : ""}>
+      const isSelf = imp.mode === "lan" ? (p.id === myClientId) : (p.id === currentLocalVoterId);
+      const disabled = imp.mode === "lan" ? (isTvMode || !!myVoted || isSelf) : (allLocalVoted || isSelf);
+      return `<button type="button" class="btn btn-block imp-vote-btn" onclick="castImpVote('${escapeHtml(p.id)}')" ${disabled ? "disabled" : ""}>
         <span class="row" style="gap:8px"><span class="player-dot" style="background:${p.color}"></span>${escapeHtml(p.name)}${isSelf ? " (Tú)" : ""}</span>
         <span class="badge neutral">${count}</span>
       </button>`;
@@ -1562,35 +2100,32 @@ function renderImpostor() {
     document.getElementById("btnImpRevealResult").style.display = canReveal ? "inline-flex" : "none";
     document.getElementById("impVoteWaitNote").style.display = (!canReveal && (myVoted || isTvMode)) ? "block" : "none";
   } else if (imp.phase === "result") {
-    const impPlayer = imp.players.find((p) => p.id === imp.impostorId);
+    const finalImpId = imp.impostorId || hostImpImpostorId;
+    const finalWord = imp.word || hostImpWord || "---";
+    const impPlayer = imp.players.find((p) => p.id === finalImpId);
     const counts = {};
-    Object.values(imp.votes || {}).forEach((v) => {
-      counts[v] = (counts[v] || 0) + 1;
-    });
+    Object.values(imp.votes || {}).forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
     let maxVotes = 0;
-    Object.values(counts).forEach((c) => {
-      if (c > maxVotes) maxVotes = c;
-    });
+    Object.values(counts).forEach((c) => { if (c > maxVotes) maxVotes = c; });
     const topIds = Object.keys(counts).filter((k) => counts[k] === maxVotes && maxVotes > 0);
     const isTie = topIds.length > 1 || maxVotes === 0;
-    const caught = !isTie && topIds[0] === imp.impostorId;
+    const caught = !isTie && topIds[0] === finalImpId;
 
     document.getElementById("impResultTitle").textContent = caught
       ? "¡Atraparon al Impostor!"
       : (isTie ? "¡Empate! El Impostor escapó" : "¡El Impostor escapó!");
     document.getElementById("impResultDesc").textContent =
-      `El impostor era ${impPlayer ? impPlayer.name : "?"} · La palabra era "${imp.word}".`;
+      `El impostor era ${impPlayer ? impPlayer.name : "?"} · La palabra era "${finalWord}".`;
 
     document.getElementById("impVoteBreakdown").innerHTML = imp.players.map((p) => {
       const c = counts[p.id] || 0;
-      const tag = p.id === imp.impostorId ? " · IMPOSTOR" : "";
+      const tag = p.id === finalImpId ? " · IMPOSTOR" : "";
       return `<div class="roster-row">
         <div class="row" style="gap:8px"><span class="player-dot" style="background:${p.color}"></span><strong>${escapeHtml(p.name)}${tag}</strong></div>
-        <span class="badge ${p.id === imp.impostorId ? "err" : "neutral"}">${c} ${c === 1 ? "voto" : "votos"}</span>
+        <span class="badge ${p.id === finalImpId ? "err" : "neutral"}">${c} ${c === 1 ? "voto" : "votos"}</span>
       </div>`;
     }).join("");
 
-    // Render crisp final artwork directly from impStrokes so it is NEVER blank after reload
     document.getElementById("impFinalImg").src = renderStrokesToDataUrl(impStrokes, 480, 360);
 
     const canRestart = imp.mode === "local" || isLanHost;
@@ -1633,9 +2168,16 @@ function castImpVote(targetId) {
   if (imp.mode === "lan" && !isLanHost) {
     sendAction("imp_vote", { targetId });
     toast("Voto enviado", "ok");
+  } else if (imp.mode === "local") {
+    if (Object.keys(imp.votes).length >= imp.players.length) return;
+    const voter = imp.players[imp.localVoteIdx];
+    if (!voter || voter.id === targetId) return;
+    imp.votes[voter.id] = targetId;
+    imp.localVoteIdx = Math.min(imp.players.length, imp.localVoteIdx + 1);
+    playTapCue();
+    renderImpostor();
   } else {
-    const voterId = imp.mode === "local" ? ("v_" + Object.keys(imp.votes).length) : myClientId;
-    handleImpVoteHost(voterId, targetId);
+    handleImpVoteHost(myClientId, targetId);
   }
 }
 
@@ -1650,12 +2192,20 @@ function handleImpVoteHost(voterId, targetId) {
 function impFinishVoting() {
   if (!imp) return;
   imp.phase = "result";
+  if (imp.mode === "lan") {
+    imp.impostorId = hostImpImpostorId;
+    imp.word = hostImpWord;
+  }
   renderImpostor();
   syncImpostorState();
 }
 
 function impBackToLobby() {
   stopConfetti();
+  imp = null;
+  hostImpWord = "";
+  hostImpImpostorId = "";
+  myLanSecret = null;
   if (lanMode && isLanHost) {
     broadcastLobbyState();
     renderLobby();
@@ -1665,12 +2215,43 @@ function impBackToLobby() {
   }
 }
 
-function downloadImpDrawing() {
+async function downloadImpDrawing() {
   if (!imp) return;
+  const word = imp.word || hostImpWord || "impostor";
+  const artUrl = renderStrokesToDataUrl(impStrokes, 480, 360);
+  const imgEl = await loadImageAsync(artUrl);
+  const cardDataUrl = renderMuseumShareCard({
+    word,
+    author: "Obra grupal · El Impostor",
+    teamColor: "#8B5CF6",
+    guessed: true,
+    imgEl
+  });
+  const filename = `drawdle-impostor-${word.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}.png`;
+
+  const pl = typeof getPlugin === "function" ? getPlugin() : null;
+  if (pl && typeof pl.shareFile === "function") {
+    try {
+      await pl.shareFile({ base64: cardDataUrl, filename, mimeType: "image/png", title: `Drawdle · ${word}` });
+      return;
+    } catch (_) {}
+  }
+
   const a = document.createElement("a");
-  a.href = renderStrokesToDataUrl(impStrokes, 640, 480);
-  a.download = `drawdle-impostor-${imp.word.toLowerCase().replace(/\s+/g, "-")}.png`;
+  a.href = cardDataUrl;
+  a.download = filename;
   a.click();
+}
+
+/* ===================== RULES / ONBOARDING MODAL ===================== */
+function openRulesModal() {
+  const modal = document.getElementById("rulesModal");
+  if (modal) modal.classList.add("open");
+}
+
+function closeRulesModal() {
+  const modal = document.getElementById("rulesModal");
+  if (modal) modal.classList.remove("open");
 }
 
 /* ===================== CONFETTI ===================== */
@@ -1681,7 +2262,7 @@ function launchConfetti() {
   c.width = window.innerWidth;
   c.height = window.innerHeight;
   const x = c.getContext("2d");
-  const pieces = Array.from({ length: 85 }, () => ({
+  const pieces = Array.from({ length: 90 }, () => ({
     x: Math.random() * c.width,
     y: -20 - Math.random() * c.height * 0.6,
     w: 7 + Math.random() * 6,
@@ -1718,6 +2299,19 @@ function stopConfetti() {
   if (c) c.style.display = "none";
 }
 
+/* ===================== INTRO LOGO SPLASH ===================== */
+let splashDismissed = false;
+function dismissIntroSplash() {
+  if (splashDismissed) return;
+  splashDismissed = true;
+  const sp = document.getElementById("splashOverlay");
+  if (!sp) return;
+  sp.classList.add("is-leaving");
+  setTimeout(() => {
+    sp.style.display = "none";
+  }, 380);
+}
+
 /* ===================== MODAL UX & BOOT ===================== */
 document.querySelectorAll(".modal-backdrop").forEach((bd) => {
   bd.addEventListener("click", (e) => {
@@ -1733,4 +2327,10 @@ document.addEventListener("keydown", (e) => {
 
 initPalette();
 updateWordCount();
-restoreLanSessionIfPresent();
+syncSettingsUI();
+const didRestore = restoreLanSessionIfPresent();
+if (didRestore) {
+  dismissIntroSplash();
+} else {
+  setTimeout(dismissIntroSplash, 1450);
+}
