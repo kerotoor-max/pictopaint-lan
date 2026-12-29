@@ -1,5 +1,5 @@
 /* ===================== IN-APP APK UPDATER UI (100% OFFLINE-SAFE) ===================== */
-const FALLBACK_APP_VERSION = "1.3.0";
+const FALLBACK_APP_VERSION = "1.3.1";
 const GITHUB_REPO_SLUG = "kerotoor-max/pictopaint-lan";
 const GITHUB_LATEST_APK_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/Drawdle.apk`;
 let latestUpdateInfo = null;

@@ -56,9 +56,10 @@ function getActiveDrawStyle() {
 function initPalette() {
   const box = document.getElementById("colorPalette");
   if (!box) return;
-  box.innerHTML = DRAW_COLORS.map((c, i) =>
-    `<button type="button" class="color-dot ${i === 0 ? "active" : ""}" style="background:${c}" aria-label="Color ${c}" onclick="pickColor('${c}', this)"></button>`
-  ).join("");
+  box.innerHTML = DRAW_COLORS.map((c, i) => {
+    const label = (typeof DRAW_COLOR_NAMES !== "undefined" && DRAW_COLOR_NAMES[c]) || c;
+    return `<button type="button" class="color-dot ${i === 0 ? "active" : ""}" data-color="${c}" style="background:${c}" aria-label="${label}" title="${label}" onclick="pickColor('${c}', this)"></button>`;
+  }).join("");
   syncToolActiveUI();
 }
 
@@ -75,8 +76,9 @@ function syncToolActiveUI() {
     eraserBtn.disabled = !!isFat;
   }
   document.querySelectorAll(".color-dot").forEach((dot) => {
+    const dc = (dot.getAttribute("data-color") || "").toLowerCase();
     const bg = (dot.getAttribute("style") || "").toLowerCase();
-    dot.classList.toggle("active", !isEraser && bg.includes(drawColor.toLowerCase()));
+    dot.classList.toggle("active", !isEraser && (dc === drawColor.toLowerCase() || bg.includes(drawColor.toLowerCase())));
   });
 }
 
@@ -84,7 +86,12 @@ function pickColor(c, el) {
   drawColor = c;
   isEraser = false;
   document.querySelectorAll(".color-dot").forEach((d) => d.classList.remove("active"));
-  if (el) el.classList.add("active");
+  if (el) {
+    el.classList.add("active");
+    if (typeof el.scrollIntoView === "function") {
+      try { el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+    }
+  }
   syncToolActiveUI();
 }
 
@@ -190,16 +197,32 @@ function renderMuseumShareCard(item) {
   c.fillStyle = "#F43F5E";
   c.fillText(".", 122 + dw, 148);
 
-  // Outcome pill
+  // Outcome or Award pill
   const ok = !!(item && item.guessed);
-  const pillText = ok ? "ACERTADA" : "CASI...";
-  c.fillStyle = ok ? "#D1FAE5" : "#FFE4E6";
-  roundRect(c, W - 310, 108, 188, 52, 26);
+  const hasAward = Boolean(item && item.awardTitle);
+  const pillText = hasAward
+    ? `${item.awardEmoji ? item.awardEmoji + " " : ""}${String(item.awardTitle).toUpperCase().slice(0, 22)}`
+    : (ok ? "ACERTADA" : "CASI...");
+  const toneColors = {
+    cyan: ["#E0F2FE", "#0284C7"],
+    ok: ["#D1FAE5", "#059669"],
+    err: ["#FFE4E6", "#E11D48"],
+    warn: ["#FEF3C7", "#B45309"],
+    purp: ["#EDE9FE", "#7C3AED"]
+  };
+  const [pillBg, pillFg] = hasAward
+    ? (toneColors[item.awardTone] || toneColors.purp)
+    : (ok ? toneColors.ok : toneColors.err);
+  c.font = "800 22px system-ui, -apple-system, sans-serif";
+  const measuredW = Math.ceil(c.measureText(pillText).width);
+  const pillW = Math.min(520, Math.max(188, measuredW + 48));
+  const pillX = W - 122 - pillW;
+  c.fillStyle = pillBg;
+  roundRect(c, pillX, 108, pillW, 52, 26);
   c.fill();
-  c.font = "800 24px system-ui, -apple-system, sans-serif";
-  c.fillStyle = ok ? "#059669" : "#E11D48";
+  c.fillStyle = pillFg;
   c.textAlign = "center";
-  c.fillText(pillText, W - 216, 142);
+  c.fillText(pillText, pillX + pillW / 2, 142);
   c.textAlign = "left";
 
   // Artwork canvas frame

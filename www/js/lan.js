@@ -37,6 +37,7 @@ let initialConnectTimer = null;
 let heartbeatTimer = null;
 let lastRxAt = 0;
 let lobbyPlayers = [];
+let lobbyFormat = "teams"; // "teams" | "individual"
 let lobbyDisconnectTimers = new Map();
 let myLanSecret = null; // Delivered strictly to target client via WS "secret" channel
 
@@ -298,6 +299,7 @@ async function startOnlineHost() {
   lanMode = true;
   lanRoom = generatePrivateRoomCode();
   onlineRoomLocked = false;
+  lobbyFormat = "teams";
   lanHostIp = "";
   myLanSecret = null;
 
@@ -337,6 +339,7 @@ function joinOnlineRoom(tv) {
   lanMode = true;
   lanRoom = code;
   onlineRoomLocked = false;
+  lobbyFormat = "teams";
   lanHostIp = "";
   myLanSecret = null;
 
@@ -407,6 +410,7 @@ async function startLanHost() {
     netTransport = "lan";
     lanRoom = "SALA";
     onlineRoomLocked = false;
+    lobbyFormat = "teams";
     isLanHost = true;
     isTvMode = false;
     lanMode = true;
@@ -452,6 +456,7 @@ function joinLanRoom(tv) {
   netTransport = "lan";
   lanRoom = "SALA";
   onlineRoomLocked = false;
+  lobbyFormat = "teams";
   isLanHost = false;
   isTvMode = !!tv;
   lanMode = true;
@@ -807,6 +812,15 @@ function handleWsMessage(msg) {
 
   if (msg.type === "state" && msg.state) {
     if (isLanHost) return;
+    if (msg.clearSecrets) myLanSecret = null;
+    if (msg.clearDrawHistory) {
+      if (typeof forceFinishActiveStroke === "function") forceFinishActiveStroke();
+      if (typeof clearCanvas === "function") clearCanvas(false);
+    }
+    if (msg.clearImpHistory) {
+      if (typeof forceFinishActiveStroke === "function") forceFinishActiveStroke();
+      if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
+    }
     applyRemoteState(msg.state);
     return;
   }
@@ -830,6 +844,10 @@ function handleWsMessage(msg) {
 function applyRemoteState(st) {
   if (!st || !st.screen) return;
 
+  if (typeof st.lobbyFormat === "string") {
+    lobbyFormat = st.lobbyFormat === "individual" ? "individual" : "teams";
+  }
+
   if (Array.isArray(st.lobbyPlayers)) {
     lobbyPlayers = st.lobbyPlayers;
     const me = lobbyPlayers.find((p) => p.id === myClientId);
@@ -844,7 +862,17 @@ function applyRemoteState(st) {
   if (st.screen === "lobby") {
     myLanSecret = null;
     if (typeof stopAllGameTimers === "function") stopAllGameTimers();
+    if (typeof stopConfetti === "function") stopConfetti();
+    if (typeof forceFinishActiveStroke === "function") forceFinishActiveStroke();
     if (typeof exitDrawFs === "function") exitDrawFs();
+    if (typeof clearCanvas === "function") clearCanvas(false);
+    if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
+    if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
+    const sumOv = document.getElementById("turnSummaryOverlay");
+    if (sumOv) sumOv.classList.remove("open");
+    document.body.classList.remove("game-drawing");
+    if (typeof game !== "undefined") game = null;
+    if (typeof imp !== "undefined") imp = null;
     renderLobby();
     showScreen("scrLobby");
   } else if (st.screen === "game" && st.game) {
@@ -856,6 +884,9 @@ function applyRemoteState(st) {
       applyRemoteImpostorState(st.imp);
     }
   } else if (st.screen === "win" && st.win) {
+    if (st.winAwards && typeof setWinAwardsFromSync === "function") {
+      setWinAwardsFromSync(st.winAwards);
+    }
     if (typeof showWinScreen === "function") {
       showWinScreen(st.win.title, st.win.stats);
     }
@@ -1013,7 +1044,8 @@ function syncCurrentScreenToRoom(opts = {}) {
       screen: "win",
       win: lastWinPayload,
       lobbyPlayers,
-      museumGallery: typeof museumGallery !== "undefined" ? museumGallery : []
+      museumGallery: typeof museumGallery !== "undefined" ? museumGallery : [],
+      winAwards: typeof winAwards !== "undefined" ? winAwards : null
     });
   } else {
     broadcastLobbyState();
@@ -1114,14 +1146,36 @@ function normalizeActiveLobbyTeams() {
   return usedSorted.length;
 }
 
+function setLobbyFormat(fmt) {
+  if (!isLanHost) return;
+  lobbyFormat = fmt === "individual" ? "individual" : "teams";
+  if (typeof playTapCue === "function") playTapCue();
+  renderLobby();
+  broadcastLobbyState();
+}
+
 function renderLobby() {
   const activePlayers = lobbyPlayers.filter((p) => p.team !== -1);
+  const isInd = lobbyFormat === "individual";
   const countEl = document.getElementById("lobbyCount");
   if (countEl) countEl.textContent = lobbyPlayers.length;
 
+  document.querySelectorAll("#lobbyFormatSeg .seg-btn").forEach((btn) => {
+    const active = btn.getAttribute("data-val") === lobbyFormat;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  const tcRow = document.getElementById("lobbyTeamCountRow");
+  if (tcRow) tcRow.style.display = isInd ? "none" : "flex";
+  const autoBtn = document.getElementById("btnAutoAssignTeams");
+  if (autoBtn) autoBtn.style.display = isInd ? "none" : "inline-flex";
+
   const chip = document.getElementById("lobbyModeChip");
   if (chip) {
-    if (activePlayers.length === 2) {
+    if (isInd && activePlayers.length >= 2) {
+      chip.textContent = activePlayers.length === 2 ? "Individual · 1v1" : `Individual · ${activePlayers.length} listos`;
+      chip.className = "badge purp";
+    } else if (activePlayers.length === 2) {
       chip.textContent = "Duelo 1v1";
       chip.className = "badge ok";
     } else if (activePlayers.length >= 3) {
@@ -1135,36 +1189,51 @@ function renderLobby() {
 
   const summaryEl = document.getElementById("lobbyTeamSummary");
   if (summaryEl) {
-    const counts = [0, 0, 0, 0];
-    let tvCount = 0;
-    lobbyPlayers.forEach((p) => {
-      if (p.team >= 0 && p.team < 4) counts[p.team]++;
-      else if (p.team === -1) tvCount++;
-    });
     const parts = [];
-    counts.forEach((c, idx) => {
-      if (c > 0) {
-        parts.push(`<span class="badge" style="background:${TEAM_COLORS[idx]}1f;color:${TEAM_COLORS[idx]}">Eq ${idx + 1}: ${c}</span>`);
-      }
-    });
+    let tvCount = 0;
+    if (isInd) {
+      lobbyPlayers.forEach((p) => { if (p.team === -1) tvCount++; });
+      parts.push(`<span class="badge purp">Todos contra todos (${activePlayers.length})</span>`);
+    } else {
+      const counts = [0, 0, 0, 0];
+      lobbyPlayers.forEach((p) => {
+        if (p.team >= 0 && p.team < 4) counts[p.team]++;
+        else if (p.team === -1) tvCount++;
+      });
+      counts.forEach((c, idx) => {
+        if (c > 0) {
+          parts.push(`<span class="badge" style="background:${TEAM_COLORS[idx]}1f;color:${TEAM_COLORS[idx]}">Eq ${idx + 1}: ${c}</span>`);
+        }
+      });
+    }
     if (tvCount > 0) parts.push(`<span class="badge neutral">TV: ${tvCount}</span>`);
     summaryEl.innerHTML = parts.join("");
   }
 
   const roster = document.getElementById("lobbyRoster");
   if (roster) {
+    let activeIdx = 0;
     roster.innerHTML = lobbyPlayers.map((p) => {
       const online = p.online !== false;
-      const col = p.team >= 0 ? TEAM_COLORS[p.team % 4] : "#64748B";
-      const lbl = p.team === -1 ? "Modo TV" : `Equipo ${p.team + 1}`;
+      const isTv = p.team === -1;
+      const myActiveNum = isTv ? -1 : ++activeIdx;
+      const col = isTv
+        ? "#64748B"
+        : (isInd ? IMPOSTOR_COLORS[(myActiveNum - 1) % IMPOSTOR_COLORS.length] : TEAM_COLORS[p.team % 4]);
+      const lbl = isTv ? "Modo TV" : (isInd ? `#${myActiveNum}` : `Equipo ${p.team + 1}`);
       const ctrl = isLanHost
-        ? `<select aria-label="Equipo de ${escapeHtml(p.name)}" onchange="setPlayerTeamManual('${escapeHtml(p.id)}', this.value)">
-            <option value="0" ${p.team === 0 ? "selected" : ""}>Equipo 1</option>
-            <option value="1" ${p.team === 1 ? "selected" : ""}>Equipo 2</option>
-            <option value="2" ${p.team === 2 ? "selected" : ""}>Equipo 3</option>
-            <option value="3" ${p.team === 3 ? "selected" : ""}>Equipo 4</option>
-            <option value="-1" ${p.team === -1 ? "selected" : ""}>Modo TV</option>
-          </select>`
+        ? (isInd
+            ? `<select aria-label="Rol de ${escapeHtml(p.name)}" onchange="setPlayerTeamManual('${escapeHtml(p.id)}', this.value)">
+                <option value="0" ${!isTv ? "selected" : ""}>Jugador</option>
+                <option value="-1" ${isTv ? "selected" : ""}>Modo TV</option>
+              </select>`
+            : `<select aria-label="Equipo de ${escapeHtml(p.name)}" onchange="setPlayerTeamManual('${escapeHtml(p.id)}', this.value)">
+                <option value="0" ${p.team === 0 ? "selected" : ""}>Equipo 1</option>
+                <option value="1" ${p.team === 1 ? "selected" : ""}>Equipo 2</option>
+                <option value="2" ${p.team === 2 ? "selected" : ""}>Equipo 3</option>
+                <option value="3" ${p.team === 3 ? "selected" : ""}>Equipo 4</option>
+                <option value="-1" ${p.team === -1 ? "selected" : ""}>Modo TV</option>
+              </select>`)
         : `<span class="badge" style="background:${col}1f;color:${col}">${lbl}</span>`;
       return `<div class="roster-row ${online ? "" : "is-offline"}">
         <div class="row" style="gap:8px;min-width:0;flex:1">
@@ -1182,7 +1251,7 @@ function renderLobby() {
 
 function broadcastLobbyState() {
   if (!isLanHost) return;
-  broadcastState({ screen: "lobby", lobbyPlayers }, { activeDrawerId: "", clearSecrets: true });
+  broadcastState({ screen: "lobby", lobbyPlayers, lobbyFormat }, { activeDrawerId: "", clearSecrets: true });
 }
 
 function goSetupFromLobby() {
@@ -1191,12 +1260,17 @@ function goSetupFromLobby() {
     toast("Se necesitan al menos 2 jugadores activos para iniciar", "warn");
     return;
   }
-  let usedCount = normalizeActiveLobbyTeams();
-  if (usedCount < 2) {
-    autoAssignLobbyTeams();
-    usedCount = normalizeActiveLobbyTeams();
+  const fmtEl = document.getElementById("cfgPlayFormat");
+  if (fmtEl) fmtEl.value = lobbyFormat;
+
+  if (lobbyFormat === "teams") {
+    let usedCount = normalizeActiveLobbyTeams();
+    if (usedCount < 2) {
+      autoAssignLobbyTeams();
+      usedCount = normalizeActiveLobbyTeams();
+    }
+    document.getElementById("cfgTeams").value = String(Math.max(2, Math.min(4, usedCount)));
   }
-  document.getElementById("cfgTeams").value = String(Math.max(2, Math.min(4, usedCount)));
   openSetup("lan");
 }
 
@@ -1237,6 +1311,7 @@ async function teardownLan() {
   netTransport = "lan";
   lanRoom = "SALA";
   onlineRoomLocked = false;
+  lobbyFormat = "teams";
   isLanHost = false;
   isTvMode = false;
   lobbyPlayers = [];

@@ -89,7 +89,22 @@ const PACK_GROUP_LABELS = {
 };
 
 const TEAM_COLORS = ["#0EA5E9", "#F43F5E", "#10B981", "#F59E0B"];
-const DRAW_COLORS = ["#0F172A", "#E11D48", "#EA580C", "#D97706", "#059669", "#0284C7", "#7C3AED", "#78350F"];
+const DRAW_COLORS = [
+  "#0F172A", "#64748B", "#CBD5E1",
+  "#E11D48", "#F472B6", "#EA580C",
+  "#FACC15", "#FEF08A", "#84CC16",
+  "#059669", "#14B8A6", "#38BDF8",
+  "#0284C7", "#1D4ED8", "#7C3AED",
+  "#FDBA74", "#A16207", "#78350F"
+];
+const DRAW_COLOR_NAMES = {
+  "#0F172A": "Negro tinta", "#64748B": "Gris", "#CBD5E1": "Gris claro",
+  "#E11D48": "Rojo", "#F472B6": "Rosa", "#EA580C": "Naranja",
+  "#FACC15": "Amarillo", "#FEF08A": "Amarillo suave", "#84CC16": "Verde lima",
+  "#059669": "Verde", "#14B8A6": "Turquesa", "#38BDF8": "Celeste",
+  "#0284C7": "Azul", "#1D4ED8": "Azul rey", "#7C3AED": "Morado",
+  "#FDBA74": "Piel", "#A16207": "Dorado", "#78350F": "Marrón"
+};
 const IMPOSTOR_COLORS = [
   "#0EA5E9", "#F43F5E", "#10B981", "#F59E0B",
   "#8B5CF6", "#EC4899", "#14B8A6", "#EA580C"
@@ -550,14 +565,30 @@ function deleteWordFromCategory(cat, word) {
 function deleteSelectedCustomCategory() {
   const cat = document.getElementById("newWordCat").value;
   if (!isCustomCategory(cat)) return;
-  delete wordBank[cat];
-  enabledCategories.delete(cat);
-  if (enabledCategories.size === 0) Object.keys(wordBank).forEach((c) => enabledCategories.add(c));
-  saveEnabledCategories();
-  saveWords();
-  openWordsModal(false);
-  if (typeof renderPackToggles === "function") renderPackToggles();
-  toast(`Categoría "${cat}" eliminada`);
+  const count = Array.isArray(wordBank[cat]) ? wordBank[cat].length : 0;
+  const doDelete = () => {
+    const removed = Array.isArray(wordBank[cat]) ? wordBank[cat] : [];
+    removed.forEach((w) => usedWords.delete(w));
+    delete wordBank[cat];
+    enabledCategories.delete(cat);
+    if (enabledCategories.size === 0) Object.keys(wordBank).forEach((c) => enabledCategories.add(c));
+    saveUsed();
+    saveEnabledCategories();
+    saveWords();
+    openWordsModal(false);
+    if (typeof renderPackToggles === "function") renderPackToggles();
+    toast(`Categoría "${cat}" eliminada`);
+  };
+  if (typeof openConfirmModal === "function") {
+    openConfirmModal(
+      "¿Eliminar categoría?",
+      `Se eliminará permanentemente "${cat}" y sus ${count} ${count === 1 ? "palabra" : "palabras"}.`,
+      "Eliminar",
+      doDelete
+    );
+  } else {
+    doDelete();
+  }
 }
 
 function restoreDefaultWordsPrompt() {
