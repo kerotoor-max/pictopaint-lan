@@ -3,14 +3,18 @@ package com.pictopaint.app;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
+
 public class LanServerService extends Service {
-    private static final String CHANNEL_ID = "pictopaint_lan_channel";
+    private static final String CHANNEL_ID = "drawdle_lan_channel";
     private static final int NOTIFICATION_ID = 101;
 
     @Override
@@ -19,9 +23,10 @@ public class LanServerService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
-                "Servidor LAN Pictopaint",
+                "Servidor LAN Drawdle",
                 NotificationManager.IMPORTANCE_LOW
             );
+            channel.setDescription("Mantiene activo el servidor local de Drawdle para jugadores en Wi-Fi.");
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) {
                 manager.createNotificationChannel(channel);
@@ -35,15 +40,27 @@ public class LanServerService extends Service {
             ? intent.getStringExtra("url")
             : "Servidor activo";
 
-        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-            ? new Notification.Builder(this, CHANNEL_ID)
-            : new Notification.Builder(this);
+        Intent openAppIntent = new Intent(this, MainActivity.class);
+        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent contentIntent = PendingIntent.getActivity(this, 0, openAppIntent, pendingFlags);
 
-        Notification notification = builder
-            .setContentTitle("Pictopaint LAN Activo")
+        int iconRes = getApplicationInfo().icon != 0
+            ? getApplicationInfo().icon
+            : android.R.drawable.ic_menu_share;
+
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Drawdle LAN Activo")
             .setContentText("Jugadores entran en: " + url)
-            .setSmallIcon(android.R.drawable.ic_menu_share)
+            .setSmallIcon(iconRes)
+            .setContentIntent(contentIntent)
             .setOngoing(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -52,7 +69,13 @@ public class LanServerService extends Service {
             startForeground(NOTIFICATION_ID, notification);
         }
 
-        return START_STICKY;
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        super.onDestroy();
     }
 
     @Override

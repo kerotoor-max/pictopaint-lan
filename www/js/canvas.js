@@ -1,0 +1,674 @@
+/* ===================== HIGH-PERFORMANCE 2-LAYER BEZIER CANVAS ENGINE ===================== */
+
+const drawCanvas = document.getElementById("drawCanvas");
+const drawCtx = drawCanvas ? drawCanvas.getContext("2d") : null;
+const drawCommitted = document.createElement("canvas");
+const drawCommittedCtx = drawCommitted.getContext("2d");
+
+const impCanvas = document.getElementById("impCanvas");
+const impCtx = impCanvas ? impCanvas.getContext("2d") : null;
+const impCommitted = document.createElement("canvas");
+const impCommittedCtx = impCommitted.getContext("2d");
+
+let strokes = [];
+let currentStroke = null;
+let drawColor = DRAW_COLORS[0];
+let drawSize = 7;
+let isEraser = false;
+
+let remoteActiveStrokes = new Map(); // strokeId -> stroke object being drawn live
+let drawPendingPts = [];
+let drawFlushTimer = null;
+let drawChunkStarted = false;
+let drawRaf = null;
+let invisibleTimers = new Map();
+let drawLastW = 0;
+let drawLastH = 0;
+let drawLastDpr = 1;
+
+let impStrokes = [];
+let impCurrStroke = null;
+let impRemoteActiveStrokes = new Map();
+let impPendingPts = [];
+let impFlushTimer = null;
+let impChunkStarted = false;
+let impRaf = null;
+let impLastW = 0;
+let impLastH = 0;
+let impLastDpr = 1;
+
+const CHUNK_MS = 35;
+const MIN_DIST_SQ = 0.000004; // ~0.002 normalized distance squared
+
+function quantize(v) {
+  return Math.round(Math.max(0, Math.min(1, v)) * 10000) / 10000;
+}
+
+function getActiveDrawStyle() {
+  const isFat = typeof game !== "undefined" && game && game.sabotage && game.sabotage.kind === "fatbrush";
+  return {
+    size: isFat ? 26 : drawSize,
+    eraser: isFat ? false : isEraser
+  };
+}
+
+function initPalette() {
+  const box = document.getElementById("colorPalette");
+  if (!box) return;
+  box.innerHTML = DRAW_COLORS.map((c, i) =>
+    `<button type="button" class="color-dot ${i === 0 ? "active" : ""}" style="background:${c}" aria-label="Color ${c}" onclick="pickColor('${c}', this)"></button>`
+  ).join("");
+  syncToolActiveUI();
+}
+
+function syncToolActiveUI() {
+  const isFat = typeof game !== "undefined" && game && game.sabotage && game.sabotage.kind === "fatbrush";
+  document.querySelectorAll(".size-btn").forEach((btn) => {
+    const s = parseInt(btn.dataset.size, 10);
+    btn.classList.toggle("active", !isEraser && !isFat && drawSize === s);
+    btn.disabled = !!isFat;
+  });
+  const eraserBtn = document.getElementById("btnEraser");
+  if (eraserBtn) {
+    eraserBtn.classList.toggle("active", isEraser && !isFat);
+    eraserBtn.disabled = !!isFat;
+  }
+  document.querySelectorAll(".color-dot").forEach((dot) => {
+    const bg = (dot.getAttribute("style") || "").toLowerCase();
+    dot.classList.toggle("active", !isEraser && bg.includes(drawColor.toLowerCase()));
+  });
+}
+
+function pickColor(c, el) {
+  drawColor = c;
+  isEraser = false;
+  document.querySelectorAll(".color-dot").forEach((d) => d.classList.remove("active"));
+  if (el) el.classList.add("active");
+  syncToolActiveUI();
+}
+
+function setSize(s) {
+  if (typeof game !== "undefined" && game && game.sabotage && game.sabotage.kind === "fatbrush") return;
+  drawSize = s;
+  isEraser = false;
+  syncToolActiveUI();
+}
+
+function setEraser() {
+  if (typeof game !== "undefined" && game && game.sabotage && game.sabotage.kind === "fatbrush") return;
+  isEraser = !isEraser;
+  syncToolActiveUI();
+}
+
+/* ===================== SHARED SMOOTH BEZIER RENDERER ===================== */
+function drawSmoothStroke(targetCtx, s, w, h) {
+  if (!targetCtx || !s || !s.pts || s.pts.length === 0 || w <= 0 || h <= 0) return;
+  targetCtx.save();
+  targetCtx.lineCap = "round";
+  targetCtx.lineJoin = "round";
+  targetCtx.strokeStyle = s.eraser ? "#FFFFFF" : (s.color || "#0F172A");
+  const baseWidth = s.size || 6;
+  targetCtx.lineWidth = s.eraser ? baseWidth * 2.2 : baseWidth;
+  targetCtx.beginPath();
+
+  const p0 = s.pts[0];
+  targetCtx.moveTo(p0.x * w, p0.y * h);
+  if (s.pts.length === 1) {
+    targetCtx.lineTo(p0.x * w + 0.1, p0.y * h + 0.1);
+  } else {
+    for (let i = 1; i < s.pts.length - 1; i++) {
+      const mx = ((s.pts[i].x + s.pts[i + 1].x) / 2) * w;
+      const my = ((s.pts[i].y + s.pts[i + 1].y) / 2) * h;
+      targetCtx.quadraticCurveTo(s.pts[i].x * w, s.pts[i].y * h, mx, my);
+    }
+    const last = s.pts[s.pts.length - 1];
+    targetCtx.lineTo(last.x * w, last.y * h);
+  }
+  targetCtx.stroke();
+  targetCtx.restore();
+}
+
+function renderStrokesToDataUrl(strokeList, width = 480, height = 360) {
+  const off = document.createElement("canvas");
+  off.width = width;
+  off.height = height;
+  const octx = off.getContext("2d");
+  octx.fillStyle = "#FFFFFF";
+  octx.fillRect(0, 0, width, height);
+  (strokeList || []).forEach((s) => drawSmoothStroke(octx, s, width, height));
+  return off.toDataURL("image/png");
+}
+
+/* ===================== BOARD DRAW CANVAS ===================== */
+function resizeCanvas(force = false) {
+  if (!drawCanvas || !drawCtx) return;
+  const wrap = document.getElementById("canvasWrap");
+  if (!wrap || wrap.clientWidth <= 0 || wrap.clientHeight <= 0) return;
+
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  if (!force && w === drawLastW && h === drawLastH && dpr === drawLastDpr) return;
+
+  drawLastW = w;
+  drawLastH = h;
+  drawLastDpr = dpr;
+
+  drawCanvas.width = Math.round(w * dpr);
+  drawCanvas.height = Math.round(h * dpr);
+  drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  drawCommitted.width = Math.round(w * dpr);
+  drawCommitted.height = Math.round(h * dpr);
+  drawCommittedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  rebuildCommittedCanvas();
+}
+
+function rebuildCommittedCanvas() {
+  if (!drawCommittedCtx || drawLastW <= 0 || drawLastH <= 0) return;
+  drawCommittedCtx.fillStyle = "#FFFFFF";
+  drawCommittedCtx.fillRect(0, 0, drawLastW, drawLastH);
+  for (let i = 0; i < strokes.length; i++) {
+    drawSmoothStroke(drawCommittedCtx, strokes[i], drawLastW, drawLastH);
+  }
+  presentDrawFrame();
+}
+
+function scheduleDrawFrame() {
+  if (drawRaf !== null) return;
+  drawRaf = requestAnimationFrame(() => {
+    drawRaf = null;
+    presentDrawFrame();
+  });
+}
+
+function presentDrawFrame() {
+  if (!drawCtx || drawLastW <= 0 || drawLastH <= 0) return;
+  drawCtx.save();
+  drawCtx.setTransform(1, 0, 0, 1, 0, 0);
+  drawCtx.drawImage(drawCommitted, 0, 0);
+  drawCtx.restore();
+
+  if (remoteActiveStrokes.size > 0) {
+    remoteActiveStrokes.forEach((s) => drawSmoothStroke(drawCtx, s, drawLastW, drawLastH));
+  }
+  if (currentStroke) {
+    drawSmoothStroke(drawCtx, currentStroke, drawLastW, drawLastH);
+  }
+}
+
+function getBoardPt(e) {
+  const r = drawCanvas.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return { x: 0, y: 0 };
+  let nx = (e.clientX - r.left) / r.width;
+  let ny = (e.clientY - r.top) / r.height;
+  if (document.getElementById("canvasWrap").classList.contains("inverted")) {
+    nx = 1 - nx;
+    ny = 1 - ny;
+  }
+  return { x: quantize(nx), y: quantize(ny) };
+}
+
+function scheduleInvisibleRemoval(strokeId, notifyServer = false) {
+  if (!strokeId) return;
+  clearTimeout(invisibleTimers.get(strokeId));
+  const tm = setTimeout(() => {
+    invisibleTimers.delete(strokeId);
+    const before = strokes.length;
+    strokes = strokes.filter((s) => s.id !== strokeId);
+    if (strokes.length !== before) {
+      rebuildCommittedCanvas();
+    }
+    if (notifyServer && typeof sendDrawWs === "function") {
+      sendDrawWs({ action: "invisible_prune", strokeId });
+    }
+  }, 2000);
+  invisibleTimers.set(strokeId, tm);
+}
+
+function clearInvisibleTimers() {
+  invisibleTimers.forEach((tm) => clearTimeout(tm));
+  invisibleTimers.clear();
+}
+
+function flushDrawChunk() {
+  if (!currentStroke || drawPendingPts.length === 0) return;
+  const pts = drawPendingPts.splice(0, drawPendingPts.length);
+  if (typeof sendDrawWs === "function") {
+    const payload = {
+      action: "stroke_chunk",
+      id: currentStroke.id,
+      pts
+    };
+    if (!drawChunkStarted) {
+      payload.start = true;
+      payload.color = currentStroke.color;
+      payload.size = currentStroke.size;
+      payload.eraser = currentStroke.eraser;
+      drawChunkStarted = true;
+    }
+    sendDrawWs(payload);
+  }
+}
+
+function canStartBoardStroke() {
+  if (typeof game === "undefined" || !game || game.phase !== "draw") return false;
+  if (typeof isMyTurnToDraw !== "function" || !isMyTurnToDraw()) return false;
+  if (typeof canDrawWithLimits === "function" && !canDrawWithLimits()) return false;
+  return true;
+}
+
+function finishLocalBoardStroke(shouldNotify = true) {
+  if (!currentStroke) return;
+  clearInterval(drawFlushTimer);
+  drawFlushTimer = null;
+
+  const doneStroke = currentStroke;
+  const wasInvisible = !!(typeof game !== "undefined" && game && game.sabotage && game.sabotage.kind === "invisible");
+
+  flushDrawChunk();
+  currentStroke = null;
+  drawPendingPts = [];
+  drawChunkStarted = false;
+
+  if (doneStroke.pts.length > 0) {
+    strokes.push(doneStroke);
+    rebuildCommittedCanvas();
+    if (typeof sendDrawWs === "function") {
+      sendDrawWs({
+        action: "stroke_end",
+        id: doneStroke.id,
+        stroke: doneStroke,
+        invisible: wasInvisible
+      });
+    }
+    if (wasInvisible) {
+      scheduleInvisibleRemoval(doneStroke.id, true);
+    }
+    if (shouldNotify && typeof onLocalStrokeCompleted === "function") {
+      onLocalStrokeCompleted();
+    }
+  }
+}
+
+function forceFinishActiveStroke() {
+  if (currentStroke) {
+    finishLocalBoardStroke(false);
+  }
+  if (impCurrStroke) {
+    finishLocalImpStroke(false);
+  }
+}
+
+if (drawCanvas) {
+  drawCanvas.addEventListener("pointerdown", (e) => {
+    if (!canStartBoardStroke()) return;
+    if (typeof game !== "undefined" && game) {
+      if (game.sabotage && game.sabotage.kind === "onestroke" && game.sabotage.strokeDone) {
+        toast("Sabotaje: ya usaste tu único trazo", "warn");
+        return;
+      }
+      if (game.strokeLimit > 0 && game.strokesUsed >= game.strokeLimit) {
+        toast("Límite de trazos alcanzado", "warn");
+        return;
+      }
+    }
+    try { drawCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    if (typeof ensureAudio === "function") ensureAudio();
+
+    const style = getActiveDrawStyle();
+    const pt = getBoardPt(e);
+    currentStroke = {
+      id: "s_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+      color: style.eraser ? "#FFFFFF" : drawColor,
+      size: style.size,
+      eraser: style.eraser,
+      pts: [pt]
+    };
+    drawPendingPts = [pt];
+    drawChunkStarted = false;
+    clearInterval(drawFlushTimer);
+    drawFlushTimer = setInterval(flushDrawChunk, CHUNK_MS);
+    scheduleDrawFrame();
+  });
+
+  drawCanvas.addEventListener("pointermove", (e) => {
+    if (!currentStroke) return;
+    const pt = getBoardPt(e);
+    const prev = currentStroke.pts[currentStroke.pts.length - 1];
+    const dx = pt.x - prev.x;
+    const dy = pt.y - prev.y;
+    if (dx * dx + dy * dy < MIN_DIST_SQ) return;
+
+    currentStroke.pts.push(pt);
+    drawPendingPts.push(pt);
+    scheduleDrawFrame();
+  });
+
+  drawCanvas.addEventListener("pointerup", () => finishLocalBoardStroke(true));
+  drawCanvas.addEventListener("pointercancel", () => finishLocalBoardStroke(true));
+  drawCanvas.addEventListener("lostpointercapture", () => {
+    if (currentStroke) finishLocalBoardStroke(true);
+  });
+}
+
+function undoStroke() {
+  if (typeof isMyTurnToDraw !== "function" || !isMyTurnToDraw()) return;
+  if (typeof game !== "undefined" && game && (game.strokeLimit > 0 || (game.sabotage && game.sabotage.kind === "onestroke"))) {
+    toast("No puedes deshacer con límite de trazos activo", "warn");
+    return;
+  }
+  if (strokes.length === 0) return;
+  strokes.pop();
+  rebuildCommittedCanvas();
+  if (typeof sendDrawWs === "function") {
+    sendDrawWs({ action: "undo" });
+  }
+}
+
+function clearCanvas(broadcast = true) {
+  if (broadcast && typeof game !== "undefined" && game && (game.strokeLimit > 0 || (game.sabotage && game.sabotage.kind === "onestroke"))) {
+    toast("No puedes limpiar con límite de trazos activo", "warn");
+    return;
+  }
+  clearInvisibleTimers();
+  clearInterval(drawFlushTimer);
+  drawFlushTimer = null;
+  currentStroke = null;
+  drawPendingPts = [];
+  drawChunkStarted = false;
+  remoteActiveStrokes.clear();
+  strokes = [];
+  rebuildCommittedCanvas();
+  if (broadcast && typeof sendDrawWs === "function") {
+    sendDrawWs({ action: "clear" });
+  }
+}
+
+function applyDrawHistorySync(boardStrokes, impHistoryStrokes) {
+  if (Array.isArray(boardStrokes)) {
+    clearInvisibleTimers();
+    remoteActiveStrokes.clear();
+    strokes = boardStrokes.slice();
+    rebuildCommittedCanvas();
+  }
+  if (Array.isArray(impHistoryStrokes)) {
+    impRemoteActiveStrokes.clear();
+    impStrokes = impHistoryStrokes.slice();
+    rebuildImpCommitted();
+  }
+}
+
+function handleRemoteBoardDraw(msg) {
+  if (msg.action === "stroke_chunk" && msg.id && Array.isArray(msg.pts)) {
+    let s = remoteActiveStrokes.get(msg.id);
+    if (!s) {
+      s = {
+        id: msg.id,
+        color: msg.color || "#0F172A",
+        size: msg.size || 7,
+        eraser: !!msg.eraser,
+        pts: []
+      };
+      remoteActiveStrokes.set(msg.id, s);
+    }
+    for (let i = 0; i < msg.pts.length; i++) s.pts.push(msg.pts[i]);
+    scheduleDrawFrame();
+  } else if (msg.action === "stroke_end" && msg.stroke) {
+    remoteActiveStrokes.delete(msg.id || msg.stroke.id);
+    if (!strokes.some((x) => x.id === msg.stroke.id)) {
+      strokes.push(msg.stroke);
+    }
+    rebuildCommittedCanvas();
+    if (msg.invisible || (typeof game !== "undefined" && game && game.sabotage && game.sabotage.kind === "invisible")) {
+      scheduleInvisibleRemoval(msg.stroke.id, false);
+    }
+  } else if (msg.action === "stroke" && msg.stroke) {
+    if (!strokes.some((x) => x.id === msg.stroke.id)) {
+      strokes.push(msg.stroke);
+    }
+    rebuildCommittedCanvas();
+    if (msg.invisible || (typeof game !== "undefined" && game && game.sabotage && game.sabotage.kind === "invisible")) {
+      scheduleInvisibleRemoval(msg.stroke.id, false);
+    }
+  } else if (msg.action === "invisible_prune" && msg.strokeId) {
+    strokes = strokes.filter((s) => s.id !== msg.strokeId);
+    rebuildCommittedCanvas();
+  } else if (msg.action === "undo") {
+    strokes.pop();
+    rebuildCommittedCanvas();
+  } else if (msg.action === "clear") {
+    clearInvisibleTimers();
+    remoteActiveStrokes.clear();
+    strokes = [];
+    rebuildCommittedCanvas();
+  }
+}
+
+/* ===================== IMPOSTOR CANVAS ===================== */
+function resizeImpCanvas(force = false) {
+  if (!impCanvas || !impCtx) return;
+  const wrap = impCanvas.parentElement;
+  if (!wrap || wrap.clientWidth <= 0 || wrap.clientHeight <= 0) return;
+
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  if (!force && w === impLastW && h === impLastH && dpr === impLastDpr) return;
+
+  impLastW = w;
+  impLastH = h;
+  impLastDpr = dpr;
+
+  impCanvas.width = Math.round(w * dpr);
+  impCanvas.height = Math.round(h * dpr);
+  impCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  impCommitted.width = Math.round(w * dpr);
+  impCommitted.height = Math.round(h * dpr);
+  impCommittedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  rebuildImpCommitted();
+}
+
+function rebuildImpCommitted() {
+  if (!impCommittedCtx || impLastW <= 0 || impLastH <= 0) return;
+  impCommittedCtx.fillStyle = "#FFFFFF";
+  impCommittedCtx.fillRect(0, 0, impLastW, impLastH);
+  for (let i = 0; i < impStrokes.length; i++) {
+    drawSmoothStroke(impCommittedCtx, impStrokes[i], impLastW, impLastH);
+  }
+  presentImpFrame();
+}
+
+function scheduleImpFrame() {
+  if (impRaf !== null) return;
+  impRaf = requestAnimationFrame(() => {
+    impRaf = null;
+    presentImpFrame();
+  });
+}
+
+function presentImpFrame() {
+  if (!impCtx || impLastW <= 0 || impLastH <= 0) return;
+  impCtx.save();
+  impCtx.setTransform(1, 0, 0, 1, 0, 0);
+  impCtx.drawImage(impCommitted, 0, 0);
+  impCtx.restore();
+
+  if (impRemoteActiveStrokes.size > 0) {
+    impRemoteActiveStrokes.forEach((s) => drawSmoothStroke(impCtx, s, impLastW, impLastH));
+  }
+  if (impCurrStroke) {
+    drawSmoothStroke(impCtx, impCurrStroke, impLastW, impLastH);
+  }
+}
+
+function getImpPt(e) {
+  const r = impCanvas.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return { x: 0, y: 0 };
+  return {
+    x: quantize((e.clientX - r.left) / r.width),
+    y: quantize((e.clientY - r.top) / r.height)
+  };
+}
+
+function flushImpChunk() {
+  if (!impCurrStroke || impPendingPts.length === 0) return;
+  const pts = impPendingPts.splice(0, impPendingPts.length);
+  if (typeof sendDrawWs === "function") {
+    const payload = {
+      action: "imp_chunk",
+      id: impCurrStroke.id,
+      pts
+    };
+    if (!impChunkStarted) {
+      payload.start = true;
+      payload.color = impCurrStroke.color;
+      payload.size = impCurrStroke.size;
+      impChunkStarted = true;
+    }
+    sendDrawWs(payload);
+  }
+}
+
+function finishLocalImpStroke(shouldAdvance = true) {
+  if (!impCurrStroke) return;
+  clearInterval(impFlushTimer);
+  impFlushTimer = null;
+
+  const finished = impCurrStroke;
+  flushImpChunk();
+  impCurrStroke = null;
+  impPendingPts = [];
+  impChunkStarted = false;
+
+  if (finished.pts.length > 0) {
+    impStrokes.push(finished);
+    rebuildImpCommitted();
+    if (typeof sendDrawWs === "function") {
+      sendDrawWs({ action: "imp_stroke", stroke: finished });
+    }
+    // Single authority: ONLY Host (or Local mode) advances the turn!
+    if (shouldAdvance && typeof onLocalImpStrokeDone === "function") {
+      onLocalImpStrokeDone(finished);
+    }
+  }
+}
+
+if (impCanvas) {
+  impCanvas.addEventListener("pointerdown", (e) => {
+    if (typeof imp === "undefined" || !imp || imp.phase !== "draw") return;
+    const cur = imp.players[imp.turnIdx];
+    if (!cur) return;
+    if (imp.mode === "lan" && (isTvMode || cur.id !== myClientId)) return;
+
+    try { impCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    if (typeof ensureAudio === "function") ensureAudio();
+
+    const pt = getImpPt(e);
+    const col = cur.color || IMPOSTOR_COLORS[imp.turnIdx % IMPOSTOR_COLORS.length];
+    impCurrStroke = {
+      id: "is_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+      color: col,
+      size: 6,
+      eraser: false,
+      pts: [pt]
+    };
+    impPendingPts = [pt];
+    impChunkStarted = false;
+    clearInterval(impFlushTimer);
+    impFlushTimer = setInterval(flushImpChunk, CHUNK_MS);
+    scheduleImpFrame();
+  });
+
+  impCanvas.addEventListener("pointermove", (e) => {
+    if (!impCurrStroke) return;
+    const pt = getImpPt(e);
+    const prev = impCurrStroke.pts[impCurrStroke.pts.length - 1];
+    const dx = pt.x - prev.x;
+    const dy = pt.y - prev.y;
+    if (dx * dx + dy * dy < MIN_DIST_SQ) return;
+
+    impCurrStroke.pts.push(pt);
+    impPendingPts.push(pt);
+    scheduleImpFrame();
+  });
+
+  impCanvas.addEventListener("pointerup", () => finishLocalImpStroke(true));
+  impCanvas.addEventListener("pointercancel", () => finishLocalImpStroke(true));
+  impCanvas.addEventListener("lostpointercapture", () => {
+    if (impCurrStroke) finishLocalImpStroke(true);
+  });
+}
+
+function handleImpRemoteDraw(msg) {
+  if (msg.action === "imp_chunk" && msg.id && Array.isArray(msg.pts)) {
+    let s = impRemoteActiveStrokes.get(msg.id);
+    if (!s) {
+      s = {
+        id: msg.id,
+        color: msg.color || IMPOSTOR_COLORS[0],
+        size: msg.size || 6,
+        eraser: false,
+        pts: []
+      };
+      impRemoteActiveStrokes.set(msg.id, s);
+    }
+    for (let i = 0; i < msg.pts.length; i++) s.pts.push(msg.pts[i]);
+    scheduleImpFrame();
+  } else if (msg.action === "imp_stroke" && msg.stroke) {
+    impRemoteActiveStrokes.delete(msg.stroke.id);
+    if (!impStrokes.some((x) => x.id === msg.stroke.id)) {
+      impStrokes.push(msg.stroke);
+    }
+    rebuildImpCommitted();
+    if (typeof isLanHost !== "undefined" && isLanHost && typeof advanceImpTurn === "function") {
+      advanceImpTurn();
+    }
+  }
+}
+
+function resetImpCanvasLocal() {
+  clearInterval(impFlushTimer);
+  impFlushTimer = null;
+  impCurrStroke = null;
+  impPendingPts = [];
+  impChunkStarted = false;
+  impRemoteActiveStrokes.clear();
+  impStrokes = [];
+  rebuildImpCommitted();
+}
+
+/* ===================== RESIZE & FULLSCREEN OBSERVERS ===================== */
+if (typeof ResizeObserver !== "undefined") {
+  const ro = new ResizeObserver(() => {
+    resizeCanvas(false);
+    resizeImpCanvas(false);
+  });
+  const boardWrap = document.getElementById("canvasWrap");
+  if (boardWrap) ro.observe(boardWrap);
+  const impWrap = impCanvas ? impCanvas.parentElement : null;
+  if (impWrap) ro.observe(impWrap);
+}
+
+window.addEventListener("resize", () => {
+  resizeCanvas(false);
+  resizeImpCanvas(false);
+});
+window.addEventListener("orientationchange", () => {
+  setTimeout(() => {
+    resizeCanvas(true);
+    resizeImpCanvas(true);
+  }, 180);
+});
+document.addEventListener("fullscreenchange", () => {
+  if (typeof syncFsButtonLabel === "function") syncFsButtonLabel();
+  setTimeout(() => {
+    resizeCanvas(true);
+    resizeImpCanvas(true);
+  }, 90);
+});

@@ -1,398 +1,23 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#F5F7FA">
-<title>Drawdle</title>
-<style>
-:root {
-  --bg: #F5F7FA;
-  --dot: #CBD5E1;
-  --surface: #FFFFFF;
-  --surface-soft: #F8FAFC;
-  --ink: #0F172A;
-  --ink-soft: #475569;
-  --muted: #64748B;
-  --border: #E2E8F0;
-  --border-strong: #CBD5E1;
-
-  --cyan: #0EA5E9;
-  --cyan-dark: #0284C7;
-  --cyan-soft: #E0F2FE;
-
-  --emerald: #10B981;
-  --emerald-dark: #059669;
-  --emerald-soft: #D1FAE5;
-
-  --coral: #F43F5E;
-  --coral-dark: #E11D48;
-  --coral-soft: #FFE4E6;
-
-  --amber: #F59E0B;
-  --amber-dark: #D97706;
-  --amber-soft: #FEF3C7;
-
-  --purple: #8B5CF6;
-  --purple-dark: #7C3AED;
-  --purple-soft: #EDE9FE;
-
-  --radius: 20px;
-  --radius-sm: 13px;
-}
-
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-
-html, body {
-  margin: 0; padding: 0; width: 100%; min-height: 100%;
-  background-color: var(--bg);
-  background-image: radial-gradient(var(--dot) 1.15px, transparent 1.15px);
-  background-size: 22px 22px;
-  color: var(--ink);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-}
-
-button, input, select { font-family: inherit; color: inherit; border: none; outline: none; }
-
-.screen {
-  display: none; min-height: 100dvh;
-  padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
-  max-width: 860px; margin: 0 auto; flex-direction: column; gap: 14px;
-}
-.screen.active { display: flex; animation: screenIn .22s cubic-bezier(.22,1,.36,1); }
-@keyframes screenIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.card {
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 18px;
-  border: 1.5px solid var(--border);
-  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.05), 0 10px 24px rgba(15, 23, 42, 0.04);
-}
-.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.between { justify-content: space-between; }
-.center { justify-content: center; text-align: center; }
-.col { display: flex; flex-direction: column; gap: 10px; }
-
-h1, h2, h3, p { margin: 0; }
-h2 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
-h3 { font-size: 0.98rem; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
-.subtitle { color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
-.micro-label {
-  font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--muted);
-}
-
-/* Icons */
-.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
-
-/* Brand Header */
-.hero-brand {
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 18px 0 8px;
-}
-.logo-svg {
-  width: 96px; height: 96px;
-  border-radius: 24px;
-  border: 1.5px solid var(--border);
-  box-shadow: 0 6px 0 rgba(15, 23, 42, 0.08), 0 16px 32px rgba(15, 23, 42, 0.10);
-}
-.brand-title {
-  font-size: 2.4rem; font-weight: 900; letter-spacing: -0.04em; color: var(--ink);
-  line-height: 1;
-}
-.brand-title .brand-dot { color: var(--coral); }
-.hero-tagline {
-  font-size: 0.92rem; color: var(--ink-soft); font-weight: 500;
-  max-width: 300px; text-align: center; line-height: 1.4;
-}
-
-/* Tactile Physical Buttons */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  padding: 13px 16px; border-radius: var(--radius-sm);
-  font-weight: 700; font-size: 0.94rem; cursor: pointer;
-  background: var(--surface); color: var(--ink);
-  border: 1.5px solid var(--border-strong);
-  box-shadow: 0 3px 0 var(--border-strong);
-  transition: transform .1s ease, box-shadow .1s ease, background .15s ease;
-}
-.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--border-strong); }
-.btn:disabled { opacity: 0.42; pointer-events: none; }
-
-.btn-ink {
-  background: var(--ink); color: #fff; border-color: #020617;
-  box-shadow: 0 3px 0 #020617;
-}
-.btn-ink:active { box-shadow: 0 1px 0 #020617; }
-
-.btn-primary {
-  background: var(--cyan); color: #fff; border-color: var(--cyan-dark);
-  box-shadow: 0 3px 0 var(--cyan-dark);
-}
-.btn-primary:active { box-shadow: 0 1px 0 var(--cyan-dark); }
-
-.btn-accent {
-  background: var(--coral); color: #fff; border-color: var(--coral-dark);
-  box-shadow: 0 3px 0 var(--coral-dark);
-}
-.btn-accent:active { box-shadow: 0 1px 0 var(--coral-dark); }
-
-.btn-success {
-  background: var(--emerald); color: #fff; border-color: var(--emerald-dark);
-  box-shadow: 0 3px 0 var(--emerald-dark);
-}
-.btn-success:active { box-shadow: 0 1px 0 var(--emerald-dark); }
-
-.btn-warning {
-  background: var(--amber); color: #fff; border-color: var(--amber-dark);
-  box-shadow: 0 3px 0 var(--amber-dark);
-}
-.btn-warning:active { box-shadow: 0 1px 0 var(--amber-dark); }
-
-.btn-purple {
-  background: var(--purple); color: #fff; border-color: var(--purple-dark);
-  box-shadow: 0 3px 0 var(--purple-dark);
-}
-.btn-purple:active { box-shadow: 0 1px 0 var(--purple-dark); }
-
-.btn-ghost {
-  background: var(--surface-soft); color: var(--ink-soft);
-  border-color: var(--border); box-shadow: none;
-}
-.btn-ghost:active { transform: scale(0.97); box-shadow: none; }
-
-.btn-sm { padding: 7px 11px; font-size: 0.82rem; border-radius: 10px; }
-.btn-block { width: 100%; }
-
-/* Home Action Cards */
-.home-actions { display: flex; flex-direction: column; gap: 10px; }
-.action-tile {
-  display: flex; align-items: center; gap: 14px; text-align: left;
-  width: 100%; padding: 15px 16px; border-radius: 16px; cursor: pointer;
-  background: var(--surface); border: 1.5px solid var(--border);
-  box-shadow: 0 3px 0 var(--border);
-  transition: transform .1s ease, border-color .15s ease;
-}
-.action-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
-.action-tile.primary { border-color: var(--ink); background: var(--ink); color: #fff; box-shadow: 0 4px 0 #020617; }
-.action-tile.primary .action-sub { color: #94A3B8; }
-.action-tile.accent { border-color: #FDA4AF; }
-.action-icon {
-  width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-.action-icon.cyan { background: var(--cyan-soft); color: var(--cyan-dark); }
-.action-icon.coral { background: var(--coral-soft); color: var(--coral-dark); }
-.action-icon.slate { background: #F1F5F9; color: var(--ink); }
-.action-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; }
-.action-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-
-/* Inputs */
-input[type="text"], select {
-  background: var(--surface-soft);
-  border: 1.5px solid var(--border-strong);
-  border-radius: 11px; padding: 10px 12px; font-size: 0.93rem; width: 100%;
-  color: var(--ink); font-weight: 600;
-  transition: border-color .15s ease, background .15s ease;
-}
-input[type="text"]:focus, select:focus { border-color: var(--cyan); background: #fff; }
-
-/* Badges */
-.badge {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 5px 10px; border-radius: 999px;
-  font-size: 0.75rem; font-weight: 800; letter-spacing: -0.01em;
-  background: var(--cyan-soft); color: var(--cyan-dark);
-  font-variant-numeric: tabular-nums;
-}
-.badge.ok { background: var(--emerald-soft); color: var(--emerald-dark); }
-.badge.warn { background: var(--amber-soft); color: #B45309; }
-.badge.err { background: var(--coral-soft); color: var(--coral-dark); }
-.badge.purp { background: var(--purple-soft); color: var(--purple-dark); }
-.badge.neutral { background: #F1F5F9; color: var(--ink-soft); }
-
-/* Mode selector cards */
-.mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 9px; }
-.mode-opt {
-  padding: 12px; border-radius: 14px; background: var(--surface-soft);
-  border: 1.5px solid var(--border); cursor: pointer; text-align: left;
-  display: flex; flex-direction: column; gap: 4px;
-  transition: border-color .15s, background .15s, box-shadow .15s;
-}
-.mode-opt.selected {
-  border-color: var(--ink); background: #fff;
-  box-shadow: 0 3px 0 var(--ink);
-}
-.mode-opt-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.mode-opt strong { font-size: 0.88rem; color: var(--ink); }
-.mode-opt span { font-size: 0.75rem; color: var(--muted); line-height: 1.35; }
-.mode-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
-.mode-opt.selected .mode-pill-dot { background: var(--coral); }
-
-/* Lobby Roster */
-.roster-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 10px 12px; border-radius: 12px;
-  background: var(--surface-soft); border: 1.5px solid var(--border);
-}
-.roster-row select { width: auto; min-width: 128px; padding: 6px 10px; font-size: 0.82rem; }
-.player-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-/* Serpentine Board */
-.board-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
-.tile {
-  position: relative; aspect-ratio: 1.24; border-radius: 12px; padding: 6px 7px;
-  background: var(--surface-soft); border: 1.5px solid var(--border);
-  display: flex; flex-direction: column; justify-content: space-between;
-  font-size: 0.7rem; font-weight: 800; color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.tile-tag { font-size: 0.6rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
-.tile.special-all { border-color: #C4B5FD; background: var(--purple-soft); color: var(--purple-dark); }
-.tile.special-flash { border-color: #FCD34D; background: var(--amber-soft); color: #B45309; }
-.tile.special-challenge { border-color: #7DD3FC; background: var(--cyan-soft); color: var(--cyan-dark); }
-.tile.special-steal { border-color: #FDA4AF; background: var(--coral-soft); color: var(--coral-dark); }
-.tile.special-goal { border-color: #6EE7B7; background: var(--emerald-soft); color: var(--emerald-dark); }
-
-.tokens { display: flex; flex-wrap: wrap; gap: 4px; }
-.token {
-  width: 14px; height: 14px; border-radius: 50%;
-  border: 2px solid #fff; box-shadow: 0 2px 5px rgba(15,23,42,0.3);
-}
-.token.active-turn {
-  box-shadow: 0 0 0 2.5px var(--ink);
-  animation: pulseToken 1.25s ease-in-out infinite;
-}
-@keyframes pulseToken { 0%,100%{transform:scale(1)} 50%{transform:scale(1.22)} }
-
-/* Dice */
-.dice-box {
-  width: 78px; height: 78px; border-radius: 20px;
-  background: var(--ink); color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 2.2rem; font-weight: 900; font-variant-numeric: tabular-nums;
-  box-shadow: 0 5px 0 #020617, 0 12px 24px rgba(15,23,42,0.18);
-}
-.dice-box.rolling { animation: spinDice .4s linear infinite; }
-@keyframes spinDice { 0%{transform:rotate(0) scale(1)} 50%{transform:rotate(180deg) scale(1.1)} 100%{transform:rotate(360deg) scale(1)} }
-
-/* Canvas & Effects */
-.canvas-wrap {
-  position: relative; width: 100%; height: 370px; background: #FFFFFF;
-  border-radius: 14px; overflow: hidden; touch-action: none;
-  border: 2px solid var(--ink);
-  box-shadow: inset 0 2px 8px rgba(15,23,42,0.06);
-  transition: transform .35s ease;
-}
-.canvas-wrap.inverted { transform: rotate(180deg); }
-#drawCanvas, #impCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
-
-.blind-mask {
-  position: absolute; inset: 0; background: var(--ink);
-  display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  color: #fff; pointer-events: none; text-align: center; padding: 24px;
-}
-.blind-mask .subtitle { color: #94A3B8; }
-.canvas-wrap.blind-active .blind-mask { display: flex; }
-
-.sabotage-banner {
-  display: none; align-items: center; justify-content: center; gap: 8px;
-  padding: 8px 12px; border-radius: 10px; font-size: 0.8rem; font-weight: 800;
-  background: var(--coral-soft); border: 1.5px solid var(--coral); color: var(--coral-dark);
-}
-.sabotage-banner.active { display: flex; animation: screenIn .2s ease; }
-
-body.mobile-draw-fs .draw-stage {
-  position: fixed; inset: 0; z-index: 9999; background: var(--bg);
-  border-radius: 0; border: none; box-shadow: none;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0;
-  display: flex; flex-direction: column; height: 100dvh; width: 100vw; gap: 0;
-}
-body.mobile-draw-fs .draw-topbar {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 12px; background: #fff; border-bottom: 1.5px solid var(--border); gap: 8px;
-}
-body.mobile-draw-fs .canvas-wrap { flex: 1; height: auto; border-radius: 0; border: none; }
-body.mobile-draw-fs .draw-dock {
-  background: #fff; border-top: 1.5px solid var(--border);
-  padding: 10px 12px; display: flex; flex-direction: column; gap: 9px;
-}
-
-.color-dot {
-  width: 28px; height: 28px; border-radius: 50%;
-  border: 2px solid #fff; box-shadow: 0 0 0 1.5px var(--border-strong); cursor: pointer;
-  transition: transform .12s ease;
-}
-.color-dot.active { transform: scale(1.18); box-shadow: 0 0 0 2.5px var(--ink); }
-
-.word-pill {
-  background: var(--ink); color: #fff;
-  padding: 7px 14px; border-radius: 999px; font-weight: 800; font-size: 0.82rem;
-  cursor: pointer;
-}
-
-.word-reveal-card {
-  background: var(--surface-soft); border: 1.5px dashed var(--border-strong);
-  border-radius: 16px; padding: 18px 14px; width: 100%;
-}
-
-/* Buzzer button */
-.buzzer-btn {
-  width: 100%; padding: 18px; border-radius: 16px; font-size: 1.1rem; font-weight: 900;
-  background: var(--coral); color: #fff; border: 2px solid var(--coral-dark);
-  box-shadow: 0 5px 0 var(--coral-dark); cursor: pointer;
-  letter-spacing: 0.02em;
-}
-.buzzer-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--coral-dark); }
-
-/* Museum Gallery */
-.museum-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 10px;
-}
-.museum-card {
-  background: var(--surface-soft); border-radius: 14px; overflow: hidden;
-  border: 1.5px solid var(--border); display: flex; flex-direction: column;
-}
-.museum-card img { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #fff; display: block; border-bottom: 1px solid var(--border); }
-.museum-meta { padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; text-align: left; }
-
-/* Modal, Toast, Confetti */
-.modal-backdrop {
-  position: fixed; inset: 0; background: rgba(15,23,42,0.58); z-index: 10000;
-  display: none; align-items: center; justify-content: center; padding: 16px;
-}
-.modal-backdrop.open { display: flex; }
-.modal {
-  background: #fff; border-radius: 22px; padding: 20px; width: 100%; max-width: 430px;
-  border: 1.5px solid var(--border); box-shadow: 0 20px 50px rgba(15,23,42,0.22);
-  display: flex; flex-direction: column; gap: 12px;
-}
-#qrCanvas {
-  background: #fff; padding: 10px; border-radius: 16px;
-  border: 1.5px solid var(--border); margin: 0 auto; display: block;
-}
-#confettiCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 15000; display: none; }
-.toast {
-  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-  background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px;
-  font-size: 0.85rem; font-weight: 700; z-index: 20000; display: none;
-  box-shadow: 0 10px 25px rgba(15,23,42,0.25);
-}
-.powered-footer {
-  margin-top: auto; padding-top: 16px; text-align: center;
-  font-size: 0.72rem; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; opacity: 0.7;
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F7FA">
+  <meta name="description" content="Drawdle — Party game de dibujo 100% offline en red LAN local. powered by tskt.">
+  <title>Drawdle</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
 
 <canvas id="confettiCanvas"></canvas>
+
+<!-- Persistent LAN status pill (visible only in LAN mode) -->
+<div id="globalConnPill" class="global-conn-pill" style="display:none" aria-live="polite">
+  <span class="conn-dot"></span>
+  <span class="conn-label">Conectado</span>
+</div>
 
 <!-- ===================== HOME ===================== -->
 <section id="scrHome" class="screen active">
@@ -410,12 +35,12 @@ body.mobile-draw-fs .draw-dock {
       <path d="M95 16L97.4 22.6L104 25L97.4 27.4L95 34L92.6 27.4L86 25L92.6 22.6L95 16Z" fill="#F59E0B"/>
       <path d="M104 34L105.2 37.3L108.5 38.5L105.2 39.7L104 43L102.8 39.7L99.5 38.5L102.8 37.3L104 34Z" fill="#F59E0B"/>
     </svg>
-    <div class="brand-title">Drawdle<span class="brand-dot">.</span></div>
+    <h1 class="brand-title">Drawdle<span class="brand-dot">.</span></h1>
     <p class="hero-tagline">Dibuja, sabotea y descubre al impostor en el mismo cuarto, sin internet.</p>
   </div>
 
   <div class="home-actions">
-    <button class="action-tile primary" onclick="openLanMenu()">
+    <button type="button" class="action-tile primary" onclick="openLanMenu()">
       <div class="action-icon coral">
         <svg class="ic" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
       </div>
@@ -425,7 +50,7 @@ body.mobile-draw-fs .draw-dock {
       </div>
     </button>
 
-    <button class="action-tile" onclick="openSetup('local')">
+    <button type="button" class="action-tile" onclick="openSetup('local')">
       <div class="action-icon cyan">
         <svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
       </div>
@@ -435,7 +60,7 @@ body.mobile-draw-fs .draw-dock {
       </div>
     </button>
 
-    <button class="action-tile" onclick="openWordsModal()">
+    <button type="button" class="action-tile" onclick="openWordsModal()">
       <div class="action-icon slate">
         <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       </div>
@@ -446,13 +71,19 @@ body.mobile-draw-fs .draw-dock {
     </button>
   </div>
 
-  <div class="powered-footer">powered by tskt</div>
+  <div class="home-footer-stack">
+    <div class="version-bar">
+      <span id="appVersionBadge" class="badge neutral">v1.1.0</span>
+      <button type="button" id="btnCheckUpdate" class="btn btn-sm btn-ghost" style="display:none" onclick="openUpdateModal()">Buscar actualización</button>
+    </div>
+    <div class="powered-footer">powered by tskt</div>
+  </div>
 </section>
 
 <!-- ===================== LAN MENU ===================== -->
 <section id="scrLan" class="screen">
   <div class="row between">
-    <button class="btn btn-sm btn-ghost" onclick="showScreen('scrHome')">← Volver</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="showScreen('scrHome')">← Volver</button>
     <h2>Sala LAN</h2>
     <span class="badge neutral">Wi-Fi Local</span>
   </div>
@@ -460,14 +91,14 @@ body.mobile-draw-fs .draw-dock {
   <div class="card col">
     <span class="micro-label">Identidad</span>
     <h3>Tu nombre en la sala</h3>
-    <input type="text" id="myPlayerName" placeholder="Ej. Carlos, María...">
+    <input type="text" id="myPlayerName" maxlength="22" placeholder="Ej. Carlos, María...">
   </div>
 
   <div class="card col">
     <span class="micro-label">Anfitrión</span>
     <h3>Crear una sala nueva</h3>
     <p class="subtitle">Enciende el servidor en este teléfono y genera un código QR para que los demás entren desde su navegador.</p>
-    <button class="btn btn-ink btn-block" onclick="startLanHost()">Encender Servidor y Abrir Sala</button>
+    <button type="button" class="btn btn-ink btn-block" onclick="startLanHost()">Encender Servidor y Abrir Sala</button>
   </div>
 
   <div class="card col">
@@ -476,8 +107,8 @@ body.mobile-draw-fs .draw-dock {
     <p class="subtitle">Si abriste Drawdle desde el QR del anfitrión, la IP se completa sola:</p>
     <input type="text" id="joinHostIp" placeholder="IP del anfitrión (ej. 192.168.1.15)">
     <div class="row">
-      <button class="btn btn-primary" style="flex:1" onclick="joinLanRoom(false)">Entrar a Jugar</button>
-      <button class="btn" style="flex:1" onclick="joinLanRoom(true)">Modo TV</button>
+      <button type="button" class="btn btn-primary" style="flex:1" onclick="joinLanRoom(false)">Entrar a Jugar</button>
+      <button type="button" class="btn" style="flex:1" onclick="joinLanRoom(true)">Modo TV</button>
     </div>
   </div>
 
@@ -487,7 +118,7 @@ body.mobile-draw-fs .draw-dock {
 <!-- ===================== LAN LOBBY ===================== -->
 <section id="scrLobby" class="screen">
   <div class="row between">
-    <button class="btn btn-sm btn-ghost" onclick="leaveLobby()">← Salir</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="leaveLobby()">← Salir</button>
     <h2>Sala de Espera</h2>
     <span id="lobbyConnBadge" class="badge ok">Conectado</span>
   </div>
@@ -495,7 +126,7 @@ body.mobile-draw-fs .draw-dock {
   <div id="lobbyQrCard" class="card col center" style="display:none">
     <span class="micro-label">Conexión rápida</span>
     <p class="subtitle">Escanea este QR con la cámara de los demás teléfonos:</p>
-    <canvas id="qrCanvas" width="196" height="196"></canvas>
+    <canvas id="qrCanvas" width="220" height="220"></canvas>
     <div class="badge ok" id="lanUrlText" style="margin:0 auto">http://...</div>
   </div>
 
@@ -504,11 +135,12 @@ body.mobile-draw-fs .draw-dock {
       <h3>Jugadores (<span id="lobbyCount">0</span>)</h3>
       <span id="lobbyModeChip" class="badge neutral">Esperando...</span>
     </div>
+    <div id="lobbyTeamSummary" class="row" style="gap:6px"></div>
     <div id="lobbyRoster" class="col"></div>
 
-    <div id="hostLobbyControls" class="col" style="display:none; margin-top:6px">
+    <div id="hostLobbyControls" class="col" style="display:none; margin-top:4px">
       <div class="row between">
-        <label style="font-size:0.86rem;font-weight:700;color:var(--ink-soft)">Equipos a usar</label>
+        <label for="lobbyTeamCount" style="font-size:0.86rem;font-weight:700;color:var(--ink-soft)">Equipos a usar</label>
         <select id="lobbyTeamCount" style="width:165px" onchange="autoAssignLobbyTeams()">
           <option value="2">2 Equipos (o 1v1)</option>
           <option value="3">3 Equipos</option>
@@ -516,8 +148,8 @@ body.mobile-draw-fs .draw-dock {
         </select>
       </div>
       <div class="row">
-        <button class="btn btn-sm" style="flex:1" onclick="autoAssignLobbyTeams()">Repartir automático</button>
-        <button class="btn btn-ink" style="flex:1.4" onclick="goSetupFromLobby()">Elegir Modo →</button>
+        <button type="button" class="btn btn-sm" style="flex:1" onclick="autoAssignLobbyTeams()">Repartir automático</button>
+        <button type="button" class="btn btn-ink" style="flex:1.4" onclick="goSetupFromLobby()">Elegir Modo →</button>
       </div>
     </div>
 
@@ -532,7 +164,7 @@ body.mobile-draw-fs .draw-dock {
 <!-- ===================== SETUP ===================== -->
 <section id="scrSetup" class="screen">
   <div class="row between">
-    <button class="btn btn-sm btn-ghost" onclick="backFromSetup()">← Volver</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="backFromSetup()">← Volver</button>
     <h2>Nueva Partida</h2>
     <span id="setupModeBadge" class="badge">Local</span>
   </div>
@@ -541,34 +173,34 @@ body.mobile-draw-fs .draw-dock {
     <span class="micro-label">Reglas</span>
     <h3>Modo de Juego</h3>
     <div class="mode-grid" id="modeGrid">
-      <div class="mode-opt selected" data-mode="classic" onclick="selectGameMode('classic', this)">
+      <button type="button" class="mode-opt selected" data-mode="classic" onclick="selectGameMode('classic', this)">
         <div class="mode-opt-head"><strong>Clásico</strong><span class="mode-pill-dot"></span></div>
         <span>Tablero, dado, casillas especiales y sabotajes.</span>
-      </div>
-      <div class="mode-opt" data-mode="impostor" onclick="selectGameMode('impostor', this)">
+      </button>
+      <button type="button" class="mode-opt" data-mode="impostor" onclick="selectGameMode('impostor', this)">
         <div class="mode-opt-head"><strong>El Impostor</strong><span class="mode-pill-dot"></span></div>
         <span>1 artista falso sin palabra. 1 trazo por turno y votación.</span>
-      </div>
-      <div class="mode-opt" data-mode="blind" onclick="selectGameMode('blind', this)">
+      </button>
+      <button type="button" class="mode-opt" data-mode="blind" onclick="selectGameMode('blind', this)">
         <div class="mode-opt-head"><strong>A Ciegas</strong><span class="mode-pill-dot"></span></div>
         <span>El dibujante no ve sus trazos; los demás sí en vivo.</span>
-      </div>
-      <div class="mode-opt" data-mode="auction" onclick="selectGameMode('auction', this)">
+      </button>
+      <button type="button" class="mode-opt" data-mode="auction" onclick="selectGameMode('auction', this)">
         <div class="mode-opt-head"><strong>Subasta</strong><span class="mode-pill-dot"></span></div>
         <span>Apuestan trazos. Gana doble o cede puntos al rival.</span>
-      </div>
-      <div class="mode-opt" data-mode="relay" onclick="selectGameMode('relay', this)">
+      </button>
+      <button type="button" class="mode-opt" data-mode="relay" onclick="selectGameMode('relay', this)">
         <div class="mode-opt-head"><strong>Relevos 10s</strong><span class="mode-pill-dot"></span></div>
         <span>Cada 10s el lienzo pasa al siguiente compañero.</span>
-      </div>
+      </button>
     </div>
   </div>
 
   <div id="classicSetupBox" class="col">
     <div class="card col">
       <div class="row between">
-        <label style="font-weight:700;font-size:0.9rem">Equipos</label>
-        <select id="cfgTeams" style="width:175px" onchange="renderTeamInputs()">
+        <label for="cfgTeams" style="font-weight:700;font-size:0.9rem">Equipos</label>
+        <select id="cfgTeams" style="width:170px" onchange="renderTeamInputs()">
           <option value="2">2 Equipos (o 1v1)</option>
           <option value="3">3 Equipos</option>
           <option value="4">4 Equipos</option>
@@ -579,7 +211,7 @@ body.mobile-draw-fs .draw-dock {
 
     <div class="card col">
       <div class="row between">
-        <label style="font-weight:700;font-size:0.88rem">Casillas del tablero</label>
+        <label for="cfgTiles" style="font-weight:700;font-size:0.88rem">Casillas del tablero</label>
         <select id="cfgTiles" style="width:155px">
           <option value="15">15 (Rápida)</option>
           <option value="25" selected>25 (Estándar)</option>
@@ -587,16 +219,16 @@ body.mobile-draw-fs .draw-dock {
         </select>
       </div>
       <div class="row between">
-        <label style="font-weight:700;font-size:0.88rem">Dado</label>
-        <select id="cfgDice" style="width:165px">
+        <label for="cfgDice" style="font-weight:700;font-size:0.88rem">Dado</label>
+        <select id="cfgDice" style="width:155px">
           <option value="virtual4">Virtual (1–4)</option>
           <option value="virtual6" selected>Virtual (1–6)</option>
           <option value="physical">Físico (mesa)</option>
         </select>
       </div>
       <div class="row between">
-        <label style="font-weight:700;font-size:0.88rem">Medio de dibujo</label>
-        <select id="cfgMedium" style="width:165px">
+        <label for="cfgMedium" style="font-weight:700;font-size:0.88rem">Medio de dibujo</label>
+        <select id="cfgMedium" style="width:155px">
           <option value="canvas" selected>Lienzo Virtual</option>
           <option value="paper">Papel y lápiz</option>
           <option value="board">Pizarra</option>
@@ -604,7 +236,7 @@ body.mobile-draw-fs .draw-dock {
         </select>
       </div>
       <div class="row between">
-        <label style="font-weight:700;font-size:0.88rem">Tiempo por turno</label>
+        <label for="cfgTime" style="font-weight:700;font-size:0.88rem">Tiempo por turno</label>
         <select id="cfgTime" style="width:155px">
           <option value="45">45 seg</option>
           <option value="60" selected>60 seg</option>
@@ -620,23 +252,31 @@ body.mobile-draw-fs .draw-dock {
     <input type="text" id="impostorLocalNames" value="Ana, Luis, Carlos, Sofía" placeholder="Ana, Luis, Carlos, Sofía">
   </div>
 
-  <button class="btn btn-success btn-block" onclick="startSelectedGame()">Comenzar Partida</button>
+  <button type="button" class="btn btn-success btn-block" onclick="startSelectedGame()">Comenzar Partida</button>
+  <div class="powered-footer">powered by tskt</div>
 </section>
 
 <!-- ===================== BOARD GAME SCREEN ===================== -->
 <section id="scrGame" class="screen">
   <div class="row between">
-    <button class="btn btn-sm btn-ghost" onclick="confirmExit()">Salir</button>
-    <div class="row" style="gap:6px">
+    <button type="button" class="btn btn-sm btn-ghost" onclick="confirmExit()">Salir</button>
+    <div class="row" style="gap:5px">
       <span id="modeActiveBadge" class="badge purp">Clásico</span>
       <span id="turnTeamBadge" class="badge">Turno</span>
       <span id="timerBadge" class="badge warn">60s</span>
     </div>
   </div>
 
-  <div id="scoreStrip" class="row"></div>
+  <div id="scoreStrip" class="score-strip"></div>
+  <div id="eventBanner" class="event-banner" role="status"></div>
 
-  <div class="card" style="padding:12px">
+  <div id="offlineDrawerAlert" class="offline-alert">
+    <span><strong id="offlineDrawerName">Jugador</strong> perdió conexión.</span>
+    <button type="button" class="btn btn-sm btn-ink" onclick="skipOfflineDrawer()">Saltar dibujante</button>
+  </div>
+
+  <div class="card" style="padding:10px">
+    <div id="startStage" class="start-stage"></div>
     <div id="boardGrid" class="board-grid"></div>
   </div>
 
@@ -648,61 +288,73 @@ body.mobile-draw-fs .draw-dock {
     <div id="diceArea" class="col center" style="margin:6px 0">
       <div id="diceBox" class="dice-box">?</div>
       <div id="virtualDiceBtns" class="row center">
-        <button class="btn btn-ink" onclick="rollVirtualDice()">Lanzar Dado</button>
+        <button type="button" class="btn btn-ink" onclick="rollVirtualDice()">Lanzar Dado</button>
       </div>
       <div id="physicalDiceBtns" class="row center" style="display:none">
-        <button class="btn btn-sm" onclick="applyDice(1)">1</button>
-        <button class="btn btn-sm" onclick="applyDice(2)">2</button>
-        <button class="btn btn-sm" onclick="applyDice(3)">3</button>
-        <button class="btn btn-sm" onclick="applyDice(4)">4</button>
-        <button class="btn btn-sm" onclick="applyDice(5)">5</button>
-        <button class="btn btn-sm" onclick="applyDice(6)">6</button>
+        <button type="button" class="btn btn-sm" onclick="applyDice(1)">1</button>
+        <button type="button" class="btn btn-sm" onclick="applyDice(2)">2</button>
+        <button type="button" class="btn btn-sm" onclick="applyDice(3)">3</button>
+        <button type="button" class="btn btn-sm" onclick="applyDice(4)">4</button>
+        <button type="button" class="btn btn-sm" onclick="applyDice(5)">5</button>
+        <button type="button" class="btn btn-sm" onclick="applyDice(6)">6</button>
       </div>
     </div>
 
     <!-- Auction Area -->
     <div id="auctionArea" class="col center" style="display:none; width:100%">
-      <span class="badge warn" id="auctionBidBadge">Puja actual: 8 trazos</span>
+      <span class="badge warn" id="auctionBidBadge">Puja inicial: 8 trazos</span>
       <p class="subtitle">¿En cuántos trazos puedes lograr que tu equipo adivine?</p>
       <div class="row center" id="auctionTeamBtns"></div>
-      <button class="btn btn-success btn-block" onclick="confirmAuctionWinner()">Cerrar Subasta y Dibujar</button>
+      <button type="button" class="btn btn-success btn-block" id="btnConfirmAuction" onclick="confirmAuctionWinner()">Cerrar Subasta y Dibujar</button>
     </div>
 
     <!-- Spy / Reveal -->
-    <div id="spyArea" class="col center" style="display:none">
+    <div id="spyArea" class="col center" style="display:none; width:100%">
+      <div id="specialCallout" class="special-callout" style="display:none"></div>
       <p id="spyHint" class="subtitle">Solo el dibujante debe mirar la pantalla</p>
-      <button class="btn btn-warning" id="btnRevealWord" onclick="revealWordCard()">Ver mi palabra</button>
+      <button type="button" class="btn btn-warning" id="btnRevealWord" onclick="revealWordCard()">Ver mi palabra</button>
     </div>
 
     <!-- Word Ready -->
     <div id="wordReadyArea" class="col center" style="display:none; width:100%">
       <div class="word-reveal-card col center">
         <span id="catBadge" class="badge neutral">Categoría</span>
-        <h2 id="wordDisplay" style="font-size:1.9rem; margin:4px 0">---</h2>
+        <h2 id="wordDisplay" style="font-size:1.85rem; margin:4px 0">---</h2>
       </div>
       <div class="row center">
-        <button class="btn btn-sm" id="btnWildSwap" onclick="useWildcard('swap')">Cambio limpio</button>
+        <button type="button" class="btn btn-sm" id="btnWildSwap" onclick="useWildcard('swap')">Cambio limpio</button>
       </div>
-      <button class="btn btn-success btn-block" onclick="beginDrawingTurn()">Empezar a dibujar</button>
+      <button type="button" class="btn btn-success btn-block" id="btnStartDrawing" onclick="beginDrawingTurn()">Empezar a dibujar</button>
     </div>
   </div>
 
   <!-- Draw Stage -->
   <div id="drawStage" class="draw-stage card col" style="display:none">
     <div class="draw-topbar row between">
-      <div class="row" style="gap:6px">
+      <div class="draw-topbar-badges">
         <span id="fsTimer" class="badge warn">60s</span>
+        <span id="relayBadge" class="badge cyan" style="display:none">Relevo: 10s</span>
         <span id="drawerInfoBadge" class="badge neutral">Dibujante</span>
         <span id="strokeLimitBadge" class="badge purp" style="display:none">Trazos: 0/5</span>
       </div>
-      <button class="word-pill" id="holdWordBtn"
-        onpointerdown="showHoldWord(true)" onpointerup="showHoldWord(false)" onpointerleave="showHoldWord(false)">
-        Mantén para ver
-      </button>
-      <button class="btn btn-sm btn-ghost" onclick="exitDrawFs()">Minimizar</button>
+      <div class="draw-topbar-actions">
+        <button type="button" class="word-pill" id="holdWordBtn"
+          onpointerdown="showHoldWord(true)" onpointerup="showHoldWord(false)" onpointerleave="showHoldWord(false)" onpointercancel="showHoldWord(false)">
+          Ver palabra
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnDrawFs" onclick="toggleDrawFs()">Pantalla completa</button>
+      </div>
     </div>
 
-    <div id="sabotageBanner" class="sabotage-banner">Sabotaje activo</div>
+    <div id="sabotageBanner" class="sabotage-banner" role="status">
+      <div class="row between" style="width:100%">
+        <span id="sabotageText">Sabotaje activo</span>
+        <span id="sabotageTimer" class="badge err">15s</span>
+      </div>
+      <div class="sabotage-progress">
+        <div id="sabotageProgressFill" class="sabotage-progress-fill"></div>
+      </div>
+    </div>
 
     <div class="canvas-wrap" id="canvasWrap">
       <canvas id="drawCanvas"></canvas>
@@ -714,35 +366,41 @@ body.mobile-draw-fs .draw-dock {
     </div>
 
     <!-- Buzzer box for All Play tiles -->
-    <div id="buzzerBox" class="col center" style="display:none; padding:6px 10px">
-      <button class="buzzer-btn" id="btnBuzzer" onclick="pressBuzzer()">¡LO SÉ! (BUZZER)</button>
+    <div id="buzzerBox" class="col center" style="display:none; padding:4px 8px">
+      <button type="button" class="buzzer-btn" id="btnBuzzer" onclick="pressBuzzer()">¡LO SÉ! (BUZZER)</button>
       <div id="buzzerResult" class="col center" style="display:none; width:100%">
         <strong id="buzzerWinnerText" style="color:var(--ink)"></strong>
         <div class="row center" id="buzzerJudgeBtns">
-          <button class="btn btn-success btn-sm" onclick="resolveBuzzer(true)">Acertó</button>
-          <button class="btn btn-accent btn-sm" onclick="resolveBuzzer(false)">Falló (seguir)</button>
+          <button type="button" class="btn btn-success btn-sm" onclick="resolveBuzzer(true)">Acertó</button>
+          <button type="button" class="btn btn-accent btn-sm" onclick="resolveBuzzer(false)">Falló (seguir)</button>
         </div>
       </div>
     </div>
 
-    <div class="draw-dock col">
-      <div class="row between" id="drawToolsRow">
-        <div class="row" id="colorPalette"></div>
-        <div class="row" style="gap:5px">
-          <button class="btn btn-sm" onclick="setSize(3)">S</button>
-          <button class="btn btn-sm" onclick="setSize(7)">M</button>
-          <button class="btn btn-sm" onclick="setSize(14)">L</button>
-          <button class="btn btn-sm" id="btnEraser" onclick="setEraser()">Borrador</button>
-          <button class="btn btn-sm" onclick="undoStroke()">↶</button>
-          <button class="btn btn-sm" onclick="clearCanvas(true)">Limpiar</button>
+    <div class="draw-dock">
+      <div class="draw-tools-row" id="drawToolsRow">
+        <div class="palette-row" id="colorPalette"></div>
+        <div class="tool-btns-row">
+          <button type="button" class="btn btn-sm btn-icon size-btn" data-size="3" onclick="setSize(3)" aria-label="Pincel fino">S</button>
+          <button type="button" class="btn btn-sm btn-icon size-btn active" data-size="7" onclick="setSize(7)" aria-label="Pincel medio">M</button>
+          <button type="button" class="btn btn-sm btn-icon size-btn" data-size="14" onclick="setSize(14)" aria-label="Pincel grueso">L</button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnEraser" onclick="setEraser()" aria-label="Borrador" title="Borrador">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21.6 7.4c.8.8.8 2 0 2.8L11.5 20.3"/></svg>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnUndo" onclick="undoStroke()" aria-label="Deshacer" title="Deshacer">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnClear" onclick="clearCanvas(true)" aria-label="Limpiar lienzo" title="Limpiar">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
         </div>
       </div>
       <div class="row" id="drawActionRow">
-        <button class="btn btn-sm btn-warning" id="btnWildTime" onclick="useWildcard('time')">+15s</button>
-        <button class="btn btn-sm btn-purple" id="btnSabotageLive" onclick="openSabotageModal()">Sabotear</button>
-        <button class="btn btn-sm" id="btnBlindReveal" style="display:none" onclick="toggleBlindPeek()">Ver dibujo</button>
-        <button class="btn btn-success" id="btnGuessed" style="flex:1" onclick="finishTurn(true)">Adivinaron</button>
-        <button class="btn btn-accent" id="btnMissed" style="flex:1" onclick="finishTurn(false)">Fallaron</button>
+        <button type="button" class="btn btn-sm btn-warning" id="btnWildTime" onclick="useWildcard('time')">+15s</button>
+        <button type="button" class="btn btn-sm btn-purple" id="btnSabotageLive" onclick="openSabotageModal()">Sabotear</button>
+        <button type="button" class="btn btn-sm" id="btnBlindReveal" style="display:none" onclick="toggleBlindPeek()">Ver dibujo</button>
+        <button type="button" class="btn btn-success" id="btnGuessed" style="flex:1" onclick="finishTurn(true)">Adivinaron</button>
+        <button type="button" class="btn btn-accent" id="btnMissed" style="flex:1" onclick="finishTurn(false)">Fallaron</button>
       </div>
     </div>
   </div>
@@ -751,12 +409,12 @@ body.mobile-draw-fs .draw-dock {
 <!-- ===================== IMPOSTOR GAME SCREEN ===================== -->
 <section id="scrImpostor" class="screen">
   <div class="row between">
-    <button class="btn btn-sm btn-ghost" onclick="confirmExit()">Salir</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="confirmExit()">Salir</button>
     <h2>El Impostor</h2>
     <span id="impRoundBadge" class="badge purp">Ronda 1/2</span>
   </div>
 
-  <!-- Reveal roles phase -->
+  <!-- Reveal roles phase (local mode) -->
   <div id="impRevealCard" class="card col center" style="display:none">
     <h3 id="impPlayerTitle">Jugador</h3>
     <p class="subtitle" id="impRevealHint">Toca para ver tu rol secreto en privado.</p>
@@ -764,53 +422,66 @@ body.mobile-draw-fs .draw-dock {
       <span id="impCatText" class="badge neutral">Categoría</span>
       <h2 id="impWordText" style="margin-top:8px; font-size:1.75rem">---</h2>
     </div>
-    <button class="btn btn-warning btn-block" id="btnImpShowRole" onclick="impShowRole()">Ver mi rol</button>
-    <button class="btn btn-ink btn-block" id="btnImpNextRole" style="display:none" onclick="impNextRole()">Listo, ocultar →</button>
+    <button type="button" class="btn btn-warning btn-block" id="btnImpShowRole" onclick="impShowRole()">Ver mi rol</button>
+    <button type="button" class="btn btn-ink btn-block" id="btnImpNextRole" style="display:none" onclick="impNextRole()">Listo, ocultar →</button>
   </div>
 
   <!-- Shared 1-stroke draw phase -->
   <div id="impDrawCard" class="card col" style="display:none">
     <div class="row between">
       <strong id="impTurnText" style="font-size:0.92rem">Turno de...</strong>
-      <span class="badge ok">1 solo trazo</span>
+      <span id="impWordBanner" class="badge neutral">Categoría</span>
     </div>
-    <div class="canvas-wrap" style="height:350px">
+    <div id="impLegend" class="imp-legend"></div>
+    <div class="canvas-wrap" style="height:340px">
       <canvas id="impCanvas"></canvas>
     </div>
-    <p class="subtitle center" id="impDrawHint">Dibuja un solo trazo continuo. Al soltar pasa el turno automáticamente.</p>
+    <div class="row between">
+      <p class="subtitle" id="impDrawHint" style="flex:1">Dibuja un solo trazo continuo. Al soltar pasa el turno.</p>
+      <button type="button" class="btn btn-sm btn-ink" id="btnImpSkipOffline" style="display:none" onclick="impSkipOfflineTurn()">Saltar</button>
+    </div>
   </div>
 
   <!-- Voting phase -->
   <div id="impVoteCard" class="card col center" style="display:none">
-    <h3>¿Quién es el Impostor?</h3>
+    <div class="row between" style="width:100%">
+      <h3>¿Quién es el Impostor?</h3>
+      <span id="impVoteProgress" class="badge neutral">Votos: 0/0</span>
+    </div>
     <p class="subtitle">Vota por quien crees que no conocía la palabra:</p>
     <div id="impVoteList" class="col" style="width:100%"></div>
-    <button class="btn btn-accent btn-block" id="btnImpRevealResult" style="display:none" onclick="impFinishVoting()">Revelar al Impostor</button>
+    <button type="button" class="btn btn-accent btn-block" id="btnImpRevealResult" style="display:none" onclick="impFinishVoting()">Revelar al Impostor</button>
+    <p id="impVoteWaitNote" class="subtitle center" style="display:none">Esperando a que el anfitrión revele el resultado...</p>
   </div>
 
   <!-- Result phase -->
   <div id="impResultCard" class="card col center" style="display:none">
     <span class="badge purp">Resultado final</span>
-    <h2 id="impResultTitle" style="font-size:1.6rem">Resultado</h2>
+    <h2 id="impResultTitle" style="font-size:1.55rem">Resultado</h2>
     <p id="impResultDesc" class="subtitle"></p>
-    <img id="impFinalImg" style="width:100%; max-width:340px; border-radius:14px; border:1.5px solid var(--border); background:#fff; margin:6px auto; display:block">
+    <img id="impFinalImg" alt="Obra grupal de El Impostor" style="width:100%; max-width:360px; border-radius:14px; border:1.5px solid var(--border); background:#fff; margin:4px auto; display:block">
+    <div id="impVoteBreakdown" class="col" style="width:100%"></div>
     <div class="row center" style="width:100%">
-      <button class="btn btn-sm" onclick="downloadImpDrawing()">Guardar PNG</button>
-      <button class="btn btn-ink" onclick="startImpostorGame()">Otra ronda</button>
+      <button type="button" class="btn btn-sm" onclick="downloadImpDrawing()">Guardar PNG</button>
+      <button type="button" class="btn btn-ink" id="btnImpAgain" onclick="startImpostorGame()">Otra ronda</button>
+      <button type="button" class="btn btn-ghost" id="btnImpLobby" style="display:none" onclick="impBackToLobby()">Lobby</button>
     </div>
+    <p id="impResultWaitNote" class="subtitle center" style="display:none">Esperando al anfitrión para la siguiente ronda...</p>
   </div>
+
+  <div class="powered-footer">powered by tskt</div>
 </section>
 
 <!-- ===================== WINNER + MUSEUM ===================== -->
 <section id="scrWin" class="screen center">
-  <div class="card col center" style="width:100%; padding:26px 18px">
+  <div class="card col center" style="width:100%; padding:24px 18px">
     <span class="badge ok">Partida terminada</span>
-    <h1 id="winTitle" style="font-size:2rem; letter-spacing:-0.03em">¡Ganador!</h1>
+    <h1 id="winTitle" style="font-size:1.95rem; letter-spacing:-0.03em">¡Ganador!</h1>
     <p id="winStats" class="subtitle"></p>
-    <button class="btn btn-ink btn-block" style="margin-top:6px" onclick="returnHomeFromWin()">Volver al Inicio</button>
+    <button type="button" class="btn btn-ink btn-block" style="margin-top:6px" onclick="returnHomeFromWin()">Volver al Lobby / Inicio</button>
   </div>
 
-  <div class="card col" id="museumCard" style="display:none">
+  <div class="card col" id="museumCard" style="display:none; width:100%">
     <div class="row between">
       <h3>Museo de la Partida</h3>
       <span class="badge ok" id="museumCountBadge">0 obras</span>
@@ -827,13 +498,13 @@ body.mobile-draw-fs .draw-dock {
   <div class="modal">
     <div class="row between">
       <h3>Elegir Sabotaje en Vivo</h3>
-      <button class="btn btn-sm btn-ghost" onclick="closeSabotageModal()">✕</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="closeSabotageModal()">✕</button>
     </div>
-    <p class="subtitle">Afecta el lienzo del dibujante al instante:</p>
-    <button class="btn btn-purple btn-block" onclick="triggerSabotage('invisible')">Tinta Invisible (se borra a los 2s)</button>
-    <button class="btn btn-accent btn-block" onclick="triggerSabotage('inverted')">Lienzo Invertido 180° (15s)</button>
-    <button class="btn btn-warning btn-block" onclick="triggerSabotage('onestroke')">Un Solo Trazo (bloqueo al soltar)</button>
-    <button class="btn btn-primary btn-block" onclick="triggerSabotage('fatbrush')">Brocha Gorda sin borrador (15s)</button>
+    <p class="subtitle">Afecta el lienzo del dibujante al instante (1 uso por equipo):</p>
+    <button type="button" class="btn btn-purple btn-block" onclick="triggerSabotage('invisible')">Tinta Invisible (se borra a los 2s)</button>
+    <button type="button" class="btn btn-accent btn-block" onclick="triggerSabotage('inverted')">Lienzo Invertido 180° (15s)</button>
+    <button type="button" class="btn btn-warning btn-block" onclick="triggerSabotage('onestroke')">Un Solo Trazo (bloqueo al soltar)</button>
+    <button type="button" class="btn btn-primary btn-block" onclick="triggerSabotage('fatbrush')">Brocha Gorda sin borrador (15s)</button>
   </div>
 </div>
 
@@ -841,1350 +512,59 @@ body.mobile-draw-fs .draw-dock {
 <div id="wordsModal" class="modal-backdrop">
   <div class="modal">
     <div class="row between">
-      <h3>Banco de Palabras</h3>
-      <button class="btn btn-sm btn-ghost" onclick="closeWordsModal()">✕</button>
+      <div class="row" style="gap:8px">
+        <h3>Banco de Palabras</h3>
+        <span id="modalWordCountBadge" class="badge neutral">0 palabras</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="closeWordsModal()">✕</button>
     </div>
     <p class="subtitle">Agrega palabras propias o importa/exporta paquetes en JSON.</p>
     <select id="newWordCat"></select>
     <input type="text" id="newWordInput" placeholder="Nueva palabra...">
-    <button class="btn btn-ink" onclick="addCustomWord()">Agregar Palabra</button>
+    <button type="button" class="btn btn-ink" onclick="addCustomWord()">Agregar Palabra</button>
     <div class="row">
-      <button class="btn btn-sm" style="flex:1" onclick="exportWordsJson()">Exportar JSON</button>
+      <button type="button" class="btn btn-sm" style="flex:1" onclick="exportWordsJson()">Exportar JSON</button>
       <label class="btn btn-sm" style="flex:1; cursor:pointer">
         Importar JSON
         <input type="file" accept=".json" style="display:none" onchange="importWordsJson(event)">
       </label>
     </div>
-    <button class="btn btn-sm btn-ghost" onclick="resetUsedWords()">Reiniciar historial anti-repetición</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="resetUsedWords()">Reiniciar historial anti-repetición</button>
   </div>
 </div>
 
-<div id="toast" class="toast"></div>
-
-<script>
-/* ===================== WORD BANK ===================== */
-const DEFAULT_WORDS = {
-  "Comida y Bebida": [
-    "Arepa","Empanada","Cachapa","Tequeño","Hallaca","Pabellón","Patacón","Tajada","Queso de mano","Caraotas",
-    "Sancocho","Mondongo","Asado negro","Pollo a la brasa","Chicha","Papelón con limón","Malta","Café con leche","Cocada","Jugo de parchita",
-    "Pan de jamón","Golfeado","Quesillo","Tres leches","Bienmesabe","Arroz con leche","Tostones","Bollito","Mandoca","Pastelito",
-    "Perro caliente","Hamburguesa","Pizza","Pasta","Arroz con pollo","Pescado frito","Ceviche","Ensalada rallada","Guasacaca","Salsa de ajo",
-    "Aguacate","Cambur","Plátano","Mango","Lechosa","Patilla","Piña","Naranja","Limón","Guayaba"
-  ],
-  "Objetos y Casa": [
-    "Chinchorro","Hamaca","Budare","Tostiarepa","Licuadora","Nevera","Ventilador","Aire acondicionado","Televisor","Control remoto",
-    "Sofá","Mesa","Silla","Cama","Almohada","Cobija","Espejo","Lámpara","Reloj de pared","Escoba",
-    "Coleto","Tobo","Cepillo de dientes","Toalla","Jabón","Peine","Tijera","Martillo","Destornillador","Candado",
-    "Llave","Mochila","Bolso","Paraguas","Lentes de sol","Gorra","Zapatos","Cholas","Cargador","Teléfono",
-    "Audífonos","Computadora","Teclado","Mouse","Cuaderno","Lápiz","Borrador","Botella de agua","Termo","Sartén"
-  ],
-  "Acciones": [
-    "Bailar","Cantar","Cocinar","Nadar","Correr","Saltar","Dormir","Reír","Llorar","Aplaudir",
-    "Dibujar","Pintar","Escribir","Leer","Estudiar","Trabajar","Manejar","Viajar","Pescar","Acampar",
-    "Jugar fútbol","Batear","Lanzar","Patinar","Subir escaleras","Barrer","Fregar","Planchar","Lavar ropa","Regar plantas",
-    "Tomar fotos","Chatear","Llamar","Escuchar música","Ver televisión","Comer helado","Soplar velas","Abrir regalos","Abrazar","Saludar",
-    "Bostezar","Estornudar","Silbar","Guiñar un ojo","Hacer ejercicio","Meditar","Pesarse","Afeitarse","Maquillarse","Peinarse"
-  ],
-  "Cultura y Tradiciones": [
-    "Cuatro","Arpa","Maracas","Tambor","Gaita","Joropo","Salsa","Merengue","Carnaval","Semana Santa",
-    "Navidad","Año Nuevo","Piñata","Parranda","Aguinaldo","Nacimiento","Arbolito","Fuegos artificiales","Bolas criollas","Dominó",
-    "Truco","Papagayo","Trompo","Metras","Perinola","Gurrufío","Escondite","La ere","Saltar la cuerda","Carreras de sacos",
-    "Desfile","Comparsa","Disfraz","Máscara","Feria","Procesión","Serenata","Festival","Concierto","Teatro",
-    "Museo","Plaza Bolívar","Campanario","Faro","Puente","Teleférico","Estadio","Cancha","Mercado","Bodega"
-  ],
-  "Animales": [
-    "Perro","Gato","Loro","Guacamaya","Tucán","Turpial","Colibrí","Águila","Búho","Paloma",
-    "Gallina","Gallo","Pato","Pavo","Vaca","Toro","Caballo","Burro","Cerdo","Chivo",
-    "Oveja","Conejo","Ratón","Ardilla","Mono","Pereza","Chigüire","Cachicamo","Cunaguaro","Oso frontino",
-    "Jaguar","León","Tigre","Elefante","Jirafa","Cebra","Hipopótamo","Caimán","Iguana","Tortuga",
-    "Rana","Sapo","Serpiente","Tiburón","Delfín","Ballena","Pulpo","Cangrejo","Mariposa","Abeja"
-  ],
-  "Lugares": [
-    "Playa","Montaña","Río","Cascada","Lago","Isla","Selva","Sabana","Desierto","Cueva",
-    "Parque","Plaza","Escuela","Universidad","Hospital","Farmacia","Supermercado","Panadería","Restaurante","Cafetería",
-    "Cine","Centro comercial","Aeropuerto","Terminal","Estación de servicio","Taller","Banco","Correo","Iglesia","Biblioteca",
-    "Gimnasio","Piscina","Hotel","Posada","Finca","Hacienda","Puerto","Muelle","Carretera","Autopista",
-    "Puente","Túnel","Mirador","Zoológico","Acuario","Circo","Feria","Estadio","Oficina","Taller mecánico"
-  ],
-  "Películas y Series": [
-    "Titanic","Avatar","El Rey León","Toy Story","Shrek","Frozen","Coco","Encanto","Buscando a Nemo","Los Increíbles",
-    "Spider-Man","Batman","Superman","Iron Man","Avengers","Harry Potter","El Señor de los Anillos","Star Wars","Jurassic Park","Volver al Futuro",
-    "Rápidos y Furiosos","Misión Imposible","Piratas del Caribe","Mi Pobre Angelito","Matilda","Jumanji","E.T.","Rocky","Karate Kid","Matrix",
-    "El Chavo del 8","Los Simpson","Dragon Ball","Naruto","Pokémon","Digimon","Bob Esponja","Tom y Jerry","Scooby-Doo","Looney Tunes",
-    "Stranger Things","La Casa de Papel","El Juego del Calamar","Friends","Breaking Bad","Game of Thrones","The Walking Dead","Merlina","One Piece","Cobra Kai"
-  ],
-  "Difícil": [
-    "Electricidad","Gravedad","Ecosistema","Fotosíntesis","Democracia","Inflación","Algoritmo","Inteligencia artificial","Realidad virtual","Satélite",
-    "Telescopio","Microscopio","Brújula","Termómetro","Estetoscopio","Paracaídas","Submarino","Helicóptero","Cohete","Astronauta",
-    "Arqueólogo","Arquitecto","Cirujano","Abogado","Periodista","Fotógrafo","Director de cine","Ilusionista","Malabarista","Equilibrista",
-    "Nostalgia","Paciencia","Sarcasmo","Suspenso","Pesadilla","Espejismo","Laberinto","Camuflaje","Metamorfosis","Eclipse",
-    "Terremoto","Huracán","Arcoíris","Aurora boreal","Constelación","Agujero negro","Máquina del tiempo","Telepatía","Invisibilidad","Gravedad cero"
-  ]
-};
-
-const TEAM_COLORS = ["#0EA5E9", "#F43F5E", "#10B981", "#F59E0B"];
-const DRAW_COLORS = ["#0F172A", "#E11D48", "#0284C7", "#059669", "#D97706", "#7C3AED"];
-const MODE_NAMES = {
-  classic: "Clásico",
-  impostor: "El Impostor",
-  blind: "A Ciegas",
-  auction: "Subasta",
-  relay: "Relevos 10s"
-};
-
-/* ===================== AUDIO & HAPTICS ===================== */
-let audioCtx = null;
-function beep(freq = 520, dur = 0.09, type = "sine") {
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.11, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(); o.stop(audioCtx.currentTime + dur);
-  } catch (e) {}
-}
-function vibrate(ms = 25) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
-
-/* ===================== OFFLINE QR ENCODER (ISO 18004 EC-L V1-V4) ===================== */
-const MiniQR = (() => {
-  const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
-  let x = 1;
-  for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
-  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
-  const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
-  const rsGen = (deg) => {
-    let p = [1];
-    for (let i = 0; i < deg; i++) {
-      const q = [1, EXP[i]], r = new Array(p.length + 1).fill(0);
-      for (let a = 0; a < p.length; a++) for (let b = 0; b < q.length; b++) r[a + b] ^= gfMul(p[a], q[b]);
-      p = r;
-    }
-    return p;
-  };
-  const rsEncode = (data, ecLen) => {
-    const gen = rsGen(ecLen), out = new Uint8Array(data.length + ecLen);
-    out.set(data);
-    for (let i = 0; i < data.length; i++) {
-      const f = out[i];
-      if (f !== 0) for (let j = 0; j < gen.length; j++) out[i + j] ^= gfMul(gen[j], f);
-    }
-    return out.slice(data.length);
-  };
-  const SPECS = [null, [21,19,7,[]], [25,34,10,[6,18]], [29,55,15,[6,22]], [33,80,20,[6,26]]];
-  function encode(text) {
-    const bytes = new TextEncoder().encode(text);
-    let ver = 1;
-    while (ver <= 4 && bytes.length + 2 > SPECS[ver][1]) ver++;
-    if (ver > 4) ver = 4;
-    const [size, dataCap, ecLen, align] = SPECS[ver];
-    const bits = [];
-    const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
-    pushBits(0b0100, 4); pushBits(bytes.length, 8);
-    for (const b of bytes) pushBits(b, 8);
-    pushBits(0, Math.min(4, dataCap * 8 - bits.length));
-    while (bits.length % 8 !== 0) bits.push(0);
-    const pad = [0xec, 0x11]; let pi = 0;
-    while (bits.length < dataCap * 8) pushBits(pad[pi++ % 2], 8);
-    const data = new Uint8Array(dataCap);
-    for (let i = 0; i < dataCap; i++) {
-      let v = 0; for (let b = 0; b < 8; b++) v = (v << 1) | bits[i * 8 + b];
-      data[i] = v;
-    }
-    const ec = rsEncode(data, ecLen), cw = new Uint8Array(dataCap + ecLen);
-    cw.set(data); cw.set(ec, dataCap);
-    const mat = Array.from({ length: size }, () => new Int8Array(size));
-    const fn = Array.from({ length: size }, () => new Uint8Array(size));
-    const setM = (r, c, d, isF = true) => {
-      if (r < 0 || c < 0 || r >= size || c >= size) return;
-      mat[r][c] = d ? 1 : -1; if (isF) fn[r][c] = 1;
-    };
-    const finder = (r0, c0) => {
-      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
-        const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
-        setM(r0 + r, c0 + c, inside && (r===0||r===6||c===0||c===6||(r>=2&&r<=4&&c>=2&&c<=4)));
-      }
-    };
-    finder(0,0); finder(0,size-7); finder(size-7,0);
-    for (let i = 8; i < size - 8; i++) { setM(6, i, i%2===0); setM(i, 6, i%2===0); }
-    if (align.length) {
-      const a0 = align[1];
-      for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) setM(a0+r, a0+c, Math.max(Math.abs(r),Math.abs(c))!==1);
-    }
-    for (let i = 0; i < 9; i++) { fn[8][i] = 1; fn[i][8] = 1; }
-    for (let i = size - 8; i < size; i++) { fn[8][i] = 1; fn[i][8] = 1; }
-    setM(size - 8, 8, true);
-    let bi = 0; const tb = cw.length * 8;
-    for (let right = size - 1; right >= 1; right -= 2) {
-      if (right === 6) right = 5;
-      const up = ((size - 1 - right) >> 1) % 2 === 0;
-      for (let v = 0; v < size; v++) {
-        const r = up ? size - 1 - v : v;
-        for (let j = 0; j < 2; j++) {
-          const c = right - j;
-          if (fn[r][c]) continue;
-          const bit = bi < tb ? ((cw[bi >> 3] >> (7 - (bi & 7))) & 1) : 0; bi++;
-          setM(r, c, (bit ^ (((r + c) % 2 === 0) ? 1 : 0)) === 1, false);
-        }
-      }
-    }
-    const fmt = 0x77c4;
-    for (let i = 0; i <= 5; i++) setM(8, i, (fmt >> (14 - i)) & 1);
-    setM(8, 7, (fmt >> 8) & 1); setM(8, 8, (fmt >> 7) & 1); setM(7, 8, (fmt >> 6) & 1);
-    for (let i = 9; i < 15; i++) setM(14 - i, 8, (fmt >> (14 - i)) & 1);
-    for (let i = 0; i < 8; i++) setM(size - 1 - i, 8, (fmt >> i) & 1);
-    for (let i = 8; i < 15; i++) setM(8, size - 15 + i, (fmt >> i) & 1);
-    return mat;
-  }
-  function render(canvas, text) {
-    const mat = encode(text), n = mat.length, c = canvas.getContext("2d");
-    const cell = Math.floor((canvas.width - 24) / n), off = Math.floor((canvas.width - cell * n) / 2);
-    c.fillStyle = "#fff"; c.fillRect(0, 0, canvas.width, canvas.height);
-    c.fillStyle = "#0f172a";
-    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (mat[r][col] === 1) c.fillRect(off + col * cell, off + r * cell, cell, cell);
-  }
-  return { render };
-})();
-
-/* ===================== STORAGE & WORDS ===================== */
-let wordBank = JSON.parse(localStorage.getItem("pp_words") || "null") || JSON.parse(JSON.stringify(DEFAULT_WORDS));
-let usedWords = new Set(JSON.parse(localStorage.getItem("pp_used") || "[]"));
-function saveWords() { localStorage.setItem("pp_words", JSON.stringify(wordBank)); updateWordCount(); }
-function saveUsed() { localStorage.setItem("pp_used", JSON.stringify([...usedWords])); }
-function updateWordCount() {
-  let total = 0; Object.values(wordBank).forEach(arr => total += arr.length);
-  document.getElementById("wordCountBadge").textContent = total;
-}
-function pickWord() {
-  const cats = Object.keys(wordBank); let pool = [];
-  cats.forEach(c => wordBank[c].forEach(w => { if (!usedWords.has(w)) pool.push({ cat: c, word: w }); }));
-  if (pool.length === 0) { usedWords.clear(); saveUsed(); cats.forEach(c => wordBank[c].forEach(w => pool.push({ cat: c, word: w }))); }
-  const item = pool[Math.floor(Math.random() * pool.length)];
-  usedWords.add(item.word); saveUsed();
-  return item;
-}
-
-/* ===================== LAN + LOBBY ===================== */
-const myClientId = "p_" + Math.random().toString(36).slice(2, 9);
-let ws = null, lanMode = false, isLanHost = false, isTvMode = false, lanRoom = "SALA";
-let lobbyPlayers = [];
-
-// Preserves compatibility with existing PictopaintServerPlugin.java
-const getPlugin = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PictopaintServer;
-function getMyName() {
-  const inp = document.getElementById("myPlayerName");
-  const saved = (inp && inp.value.trim()) || localStorage.getItem("pp_name") || "";
-  if (saved) { localStorage.setItem("pp_name", saved); return saved; }
-  return isLanHost ? "Anfitrión" : ("Jugador " + myClientId.slice(-3).toUpperCase());
-}
-function openLanMenu() {
-  showScreen("scrLan");
-  const saved = localStorage.getItem("pp_name");
-  if (saved) document.getElementById("myPlayerName").value = saved;
-  const hostInput = document.getElementById("joinHostIp");
-  if (!hostInput.value && location.hostname && location.hostname !== "localhost") hostInput.value = location.hostname;
-}
-async function startLanHost() {
-  const plugin = getPlugin();
-  if (!plugin) { toast("El servidor LAN se enciende desde el APK instalado."); return; }
-  try {
-    const info = await plugin.startServer();
-    isLanHost = true; isTvMode = false; lanMode = true;
-    lobbyPlayers = [{ id: myClientId, name: getMyName(), team: 0, host: true }];
-    document.getElementById("lobbyQrCard").style.display = "flex";
-    document.getElementById("hostLobbyControls").style.display = "flex";
-    document.getElementById("guestLobbyWait").style.display = "none";
-    document.getElementById("lanUrlText").textContent = info.url;
-    MiniQR.render(document.getElementById("qrCanvas"), info.url);
-    connectWs(info.ip, info.wsPort || 8081);
-    renderLobby();
-    showScreen("scrLobby");
-    toast("Servidor LAN activo");
-  } catch (e) { toast("Error al iniciar servidor: " + e); }
-}
-function joinLanRoom(tv) {
-  const ip = document.getElementById("joinHostIp").value.trim() || location.hostname;
-  if (!ip) { toast("Escribe la IP del anfitrión"); return; }
-  isLanHost = false; isTvMode = tv; lanMode = true;
-  document.getElementById("lobbyQrCard").style.display = "none";
-  document.getElementById("hostLobbyControls").style.display = "none";
-  document.getElementById("guestLobbyWait").style.display = "block";
-  connectWs(ip, 8081);
-  showScreen("scrLobby");
-  toast(tv ? "Conectado en Modo TV" : "Entrando a la sala...");
-}
-function sendWs(obj) { if (lanMode && ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
-
-function connectWs(ip, port) {
-  try {
-    if (ws) ws.close();
-    ws = new WebSocket(`ws://${ip}:${port}`);
-    ws.onopen = () => {
-      document.getElementById("lobbyConnBadge").textContent = "Conectado";
-      document.getElementById("lobbyConnBadge").className = "badge ok";
-      sendWs({ type: "join", room: lanRoom });
-      if (isLanHost) broadcastLobbyState();
-      else sendWs({ type: "draw", room: lanRoom, action: "lobby_hello", player: { id: myClientId, name: getMyName(), tv: isTvMode } });
-    };
-    ws.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data);
-        if (msg.type === "state" && msg.state) {
-          const st = msg.state;
-          if (st.screen === "lobby") {
-            lobbyPlayers = st.lobbyPlayers || [];
-            const me = lobbyPlayers.find(p => p.id === myClientId);
-            if (me) isTvMode = (me.team === -1);
-            renderLobby();
-            if (!isLanHost && !document.getElementById("scrLobby").classList.contains("active")) showScreen("scrLobby");
-          } else if (st.screen === "game" && st.game) {
-            game = st.game;
-            if (!document.getElementById("scrGame").classList.contains("active")) showScreen("scrGame");
-            renderGame();
-          } else if (st.screen === "impostor" && st.imp) {
-            imp = st.imp;
-            if (!document.getElementById("scrImpostor").classList.contains("active")) showScreen("scrImpostor");
-            renderImpostor();
-          } else if (st.screen === "win" && st.win) {
-            showWinScreen(st.win.title, st.win.stats);
-          }
-        } else if (msg.type === "draw") {
-          handleDrawChannel(msg);
-        }
-      } catch (e) {}
-    };
-    ws.onclose = () => {
-      document.getElementById("lobbyConnBadge").textContent = "Desconectado";
-      document.getElementById("lobbyConnBadge").className = "badge err";
-    };
-  } catch (e) {}
-}
-
-function handleDrawChannel(msg) {
-  if (msg.action === "lobby_hello" && isLanHost && msg.player) registerIncomingPlayer(msg.player);
-  else if (msg.action === "buzzer_press" && isLanHost) handleBuzzerHost(msg.teamIdx, msg.playerName);
-  else if (msg.action === "sabotage_trigger" && isLanHost) applySabotageHost(msg.kind, msg.byTeam);
-  else if (msg.action === "imp_stroke") handleImpRemoteStroke(msg.stroke);
-  else if (msg.action === "imp_vote" && isLanHost) handleImpVoteHost(msg.voterId, msg.targetId);
-  else handleRemoteDraw(msg);
-}
-
-function registerIncomingPlayer(player) {
-  const ex = lobbyPlayers.find(p => p.id === player.id);
-  if (ex) { ex.name = player.name; if (player.tv) ex.team = -1; }
-  else {
-    const tc = parseInt(document.getElementById("lobbyTeamCount").value, 10) || 2;
-    let assigned = -1;
-    if (!player.tv) {
-      const counts = new Array(tc).fill(0);
-      lobbyPlayers.forEach(p => { if (p.team >= 0 && p.team < tc) counts[p.team]++; });
-      assigned = counts.indexOf(Math.min(...counts));
-    }
-    lobbyPlayers.push({ id: player.id, name: player.name, team: assigned, host: false });
-    beep(640, 0.08); toast(player.name + " entró a la sala");
-  }
-  renderLobby(); broadcastLobbyState();
-}
-
-function autoAssignLobbyTeams() {
-  const tc = parseInt(document.getElementById("lobbyTeamCount").value, 10) || 2;
-  const active = lobbyPlayers.filter(p => p.team !== -1).sort(() => Math.random() - 0.5);
-  active.forEach((p, idx) => { p.team = idx % tc; });
-  renderLobby(); broadcastLobbyState(); toast("Equipos repartidos");
-}
-function setPlayerTeamManual(id, val) {
-  const p = lobbyPlayers.find(x => x.id === id); if (!p) return;
-  p.team = parseInt(val, 10); renderLobby(); broadcastLobbyState();
-}
-function renderLobby() {
-  const act = lobbyPlayers.filter(p => p.team !== -1);
-  document.getElementById("lobbyCount").textContent = lobbyPlayers.length;
-  const chip = document.getElementById("lobbyModeChip");
-  chip.textContent = act.length === 2 ? "Duelo 1v1" : (act.length >= 3 ? "Listo para jugar" : "Esperando...");
-  chip.className = act.length >= 2 ? "badge ok" : "badge neutral";
-
-  document.getElementById("lobbyRoster").innerHTML = lobbyPlayers.map(p => {
-    const col = p.team >= 0 ? TEAM_COLORS[p.team % 4] : "#64748B";
-    const lbl = p.team === -1 ? "Modo TV" : ("Equipo " + (p.team + 1));
-    const ctrl = isLanHost
-      ? `<select onchange="setPlayerTeamManual('${p.id}', this.value)">
-          <option value="0" ${p.team===0?'selected':''}>Equipo 1</option>
-          <option value="1" ${p.team===1?'selected':''}>Equipo 2</option>
-          <option value="2" ${p.team===2?'selected':''}>Equipo 3</option>
-          <option value="3" ${p.team===3?'selected':''}>Equipo 4</option>
-          <option value="-1" ${p.team===-1?'selected':''}>Modo TV</option>
-        </select>`
-      : `<span class="badge" style="background:${col}1f;color:${col}">${lbl}</span>`;
-    return `<div class="roster-row">
-      <div class="row" style="gap:8px"><span class="player-dot" style="background:${col}"></span>
-      <strong>${escapeHtml(p.name)}${p.host?" · Host":""}${p.id===myClientId?" (Tú)":""}</strong></div>${ctrl}</div>`;
-  }).join("");
-}
-function broadcastLobbyState() { sendWs({ type: "state", room: lanRoom, state: { screen: "lobby", lobbyPlayers } }); }
-function goSetupFromLobby() {
-  const used = new Set(lobbyPlayers.filter(p => p.team >= 0).map(p => p.team));
-  document.getElementById("cfgTeams").value = String(Math.max(2, Math.min(4, used.size || 2)));
-  openSetup("lan");
-}
-async function leaveLobby() {
-  if (isLanHost) { const pl = getPlugin(); if (pl) await pl.stopServer().catch(() => {}); }
-  if (ws) { ws.close(); ws = null; }
-  lanMode = false; isLanHost = false; isTvMode = false;
-  showScreen("scrHome");
-}
-
-/* ===================== SETUP ===================== */
-let setupMode = "local";
-let selectedGameMode = "classic";
-let game = null;
-let museumGallery = [];
-let timerInt = null;
-let relayCounter = 0;
-
-function selectGameMode(mode, el) {
-  selectedGameMode = mode;
-  document.querySelectorAll(".mode-opt").forEach(m => m.classList.remove("selected"));
-  if (el) el.classList.add("selected");
-  document.getElementById("classicSetupBox").style.display = mode === "impostor" ? "none" : "flex";
-  document.getElementById("impostorSetupBox").style.display = mode === "impostor" ? "flex" : "none";
-}
-function openSetup(mode) {
-  setupMode = mode;
-  document.getElementById("setupModeBadge").textContent = mode === "lan" ? "Sala LAN" : "Local";
-  renderTeamInputs();
-  showScreen("scrSetup");
-}
-function backFromSetup() { showScreen(setupMode === "lan" && lanMode ? "scrLobby" : "scrHome"); }
-function renderTeamInputs() {
-  const n = parseInt(document.getElementById("cfgTeams").value, 10);
-  const box = document.getElementById("teamInputs"); box.innerHTML = "";
-  for (let i = 0; i < n; i++) {
-    const members = setupMode === "lan" ? lobbyPlayers.filter(p => p.team === i).map(p => p.name) : [];
-    const def = members.length === 1 ? members[0] : (members.length > 1 ? `Equipo ${i+1} (${members.join(", ")})` : `Equipo ${i+1}`);
-    const inp = document.createElement("input");
-    inp.type = "text"; inp.id = "teamName_" + i; inp.value = def;
-    box.appendChild(inp);
-  }
-}
-function startSelectedGame() {
-  museumGallery = [];
-  if (selectedGameMode === "impostor") startImpostorGame();
-  else startBoardGame();
-}
-
-/* ===================== BOARD GAME (CLASSIC / BLIND / AUCTION / RELAY) ===================== */
-function buildTiles(count) {
-  const specials = ["all", "flash", "challenge", "steal"];
-  const arr = [];
-  for (let i = 1; i <= count; i++) {
-    let sp = null;
-    if (i === count) sp = "goal";
-    else if (i % 5 === 0) sp = specials[(i / 5 - 1) % specials.length];
-    arr.push({ num: i, special: sp });
-  }
-  return arr;
-}
-
-function getMyTeamIdx() {
-  if (!lanMode) return game ? game.turnIdx : 0;
-  const me = lobbyPlayers.find(p => p.id === myClientId);
-  return me ? me.team : -1;
-}
-
-function getCurrentDrawer() {
-  if (!game) return null;
-  const team = game.teams[game.turnIdx];
-  if (!team || !team.members || team.members.length === 0) return null;
-  return team.members[team.drawerIdx % team.members.length];
-}
-
-function isMyTurnToDraw() {
-  if (!game || isTvMode) return false;
-  if (!lanMode) return true;
-  const drawer = getCurrentDrawer();
-  if (!drawer) return isLanHost;
-  return drawer.id === myClientId;
-}
-
-function startBoardGame() {
-  const n = parseInt(document.getElementById("cfgTeams").value, 10);
-  const teams = [];
-  for (let i = 0; i < n; i++) {
-    const members = (setupMode === "lan")
-      ? lobbyPlayers.filter(p => p.team === i).map(p => ({ id: p.id, name: p.name }))
-      : [];
-    teams.push({
-      name: (document.getElementById("teamName_" + i)?.value || ("Equipo " + (i + 1))).trim(),
-      color: TEAM_COLORS[i],
-      members,
-      drawerIdx: 0,
-      pos: 0,
-      hits: 0,
-      wildcards: { time: true, swap: true, sabotage: true }
-    });
-  }
-  const tileCount = parseInt(document.getElementById("cfgTiles").value, 10);
-  const baseTime = parseInt(document.getElementById("cfgTime").value, 10);
-  game = {
-    mode: setupMode,
-    variant: selectedGameMode,
-    teams,
-    tiles: buildTiles(tileCount),
-    diceType: document.getElementById("cfgDice").value,
-    medium: document.getElementById("cfgMedium").value,
-    baseTime,
-    turnIdx: 0,
-    phase: "dice",
-    pendingSteps: 0,
-    currentWord: null,
-    timeLeft: baseTime,
-    specialActive: null,
-    auctionBid: 8,
-    auctionTeamIdx: 0,
-    strokeLimit: 0,
-    strokesUsed: 0,
-    sabotage: null,
-    buzzer: null
-  };
-  showScreen("scrGame");
-  renderGame();
-  syncGameState();
-}
-
-function syncGameState() {
-  sendWs({ type: "state", room: lanRoom, state: { screen: "game", game } });
-}
-
-function renderGame() {
-  if (!game) return;
-  const team = game.teams[game.turnIdx];
-  const drawer = getCurrentDrawer();
-  const drawerName = drawer ? drawer.name : team.name;
-  const canDraw = isMyTurnToDraw();
-
-  document.getElementById("modeActiveBadge").textContent = MODE_NAMES[game.variant] || "Clásico";
-  document.getElementById("turnTeamBadge").textContent = drawer ? `${team.name} · ${drawer.name}` : team.name;
-  document.getElementById("turnTeamBadge").style.background = team.color + "1f";
-  document.getElementById("turnTeamBadge").style.color = team.color;
-  document.getElementById("timerBadge").textContent = game.timeLeft + "s";
-  document.getElementById("fsTimer").textContent = game.timeLeft + "s";
-  document.getElementById("drawerInfoBadge").textContent = canDraw ? "Tu turno" : `Dibuja ${drawerName}`;
-
-  document.getElementById("scoreStrip").innerHTML = game.teams.map((t, idx) => `
-    <div class="badge" style="background:${t.color}18;color:${t.color};border:${idx===game.turnIdx?'1.5px solid '+t.color:'1.5px solid transparent'}">
-      ● ${escapeHtml(t.name)}: ${t.pos}/${game.tiles.length}
-    </div>
-  `).join("");
-
-  const spLabels = { all: "TODOS", flash: "FLASH", challenge: "RETO", steal: "ROBO", goal: "META" };
-  const ordered = [];
-  for (let row = 0; row < Math.ceil(game.tiles.length / 5); row++) {
-    const slice = game.tiles.slice(row * 5, row * 5 + 5);
-    if (row % 2 === 1) slice.reverse();
-    ordered.push(...slice);
-  }
-  document.getElementById("boardGrid").innerHTML = ordered.map(t => {
-    const cls = t.special ? "tile special-" + t.special : "tile";
-    const toks = game.teams.map((tm, idx) => {
-      if (tm.pos !== t.num) return "";
-      return `<span class="token${idx===game.turnIdx?' active-turn':''}" style="background:${tm.color}"></span>`;
-    }).join("");
-    return `<div class="${cls}">
-      <div class="row between" style="gap:2px"><span>${t.num}</span><span class="tile-tag">${t.special ? spLabels[t.special] : ""}</span></div>
-      <div class="tokens">${toks}</div>
-    </div>`;
-  }).join("");
-
-  document.getElementById("turnPanel").style.display = game.phase === "draw" ? "none" : "flex";
-  document.getElementById("drawStage").style.display = game.phase === "draw" ? "flex" : "none";
-  document.getElementById("diceArea").style.display = game.phase === "dice" ? "flex" : "none";
-  document.getElementById("auctionArea").style.display = game.phase === "auction" ? "flex" : "none";
-  document.getElementById("spyArea").style.display = game.phase === "spy" ? "flex" : "none";
-  document.getElementById("wordReadyArea").style.display = game.phase === "ready" ? "flex" : "none";
-
-  if (game.phase === "dice") {
-    document.getElementById("phaseTitle").textContent = drawer ? `Turno de ${drawer.name} (${team.name})` : `Turno de ${team.name}`;
-    document.getElementById("phaseDesc").textContent = "Lanza el dado para definir el avance de esta ronda.";
-    const isPhys = game.diceType === "physical";
-    document.getElementById("virtualDiceBtns").style.display = isPhys ? "none" : "flex";
-    document.getElementById("physicalDiceBtns").style.display = isPhys ? "flex" : "none";
-  } else if (game.phase === "auction") {
-    document.getElementById("phaseTitle").textContent = "Subasta de Trazos";
-    document.getElementById("phaseDesc").textContent = `Gana +${game.pendingSteps * 2} casillas si adivinan dentro del límite.`;
-    const bidTeam = game.teams[game.auctionTeamIdx];
-    document.getElementById("auctionBidBadge").textContent = `Puja actual: ${game.auctionBid} trazos (${bidTeam.name})`;
-    document.getElementById("auctionTeamBtns").innerHTML = game.teams.map((t, idx) =>
-      `<button class="btn btn-sm" style="background:${t.color}18;color:${t.color};border-color:${t.color};box-shadow:0 2px 0 ${t.color}"
-        onclick="placeAuctionBid(${idx})" ${game.auctionBid<=1?'disabled':''}>
-        ${escapeHtml(t.name)}: En ${game.auctionBid - 1}
-      </button>`
-    ).join("");
-  } else if (game.phase === "spy") {
-    document.getElementById("phaseTitle").textContent = `Dibuja: ${drawerName}`;
-    document.getElementById("phaseDesc").textContent = `Avance en juego: +${game.pendingSteps}` +
-      (game.strokeLimit ? ` · Límite: ${game.strokeLimit} trazos` : "") +
-      (game.specialActive ? ` · Especial: ${spLabels[game.specialActive] || game.specialActive}` : "");
-    document.getElementById("spyHint").textContent = canDraw
-      ? "Es tu turno de dibujar. Toca el botón para ver tu palabra."
-      : `Esperando a que ${drawerName} mire su palabra en su teléfono...`;
-    document.getElementById("btnRevealWord").style.display = canDraw ? "inline-flex" : "none";
-  } else if (game.phase === "ready") {
-    document.getElementById("phaseTitle").textContent = canDraw ? "Tu palabra secreta" : `${drawerName} está memorizando...`;
-    document.getElementById("phaseDesc").textContent = canDraw ? "Memorízala antes de iniciar el reloj." : "Prepárate para adivinar en cuanto empiece el dibujo.";
-    document.getElementById("catBadge").textContent = game.currentWord.cat;
-    document.getElementById("wordDisplay").textContent = canDraw ? game.currentWord.word : "••••••";
-    document.getElementById("btnWildSwap").disabled = !team.wildcards.swap || !canDraw;
-    document.querySelector("#wordReadyArea .btn-success").style.display = canDraw ? "inline-flex" : "none";
-  } else if (game.phase === "draw") {
-    const showCanvas = game.medium === "canvas" || game.medium === "mixed";
-    document.getElementById("canvasWrap").style.display = showCanvas ? "block" : "none";
-    document.getElementById("drawToolsRow").style.display = (showCanvas && canDraw) ? "flex" : "none";
-    document.getElementById("holdWordBtn").style.display = canDraw ? "inline-flex" : "none";
-    document.getElementById("btnWildTime").disabled = !team.wildcards.time || !canDraw;
-    document.getElementById("btnGuessed").style.display = (canDraw || isLanHost || !lanMode) ? "inline-flex" : "none";
-    document.getElementById("btnMissed").style.display = (canDraw || isLanHost || !lanMode) ? "inline-flex" : "none";
-
-    const wrap = document.getElementById("canvasWrap");
-    if (game.variant === "blind" && canDraw && !blindPeek) wrap.classList.add("blind-active");
-    else wrap.classList.remove("blind-active");
-    document.getElementById("btnBlindReveal").style.display = (game.variant === "blind" && !lanMode) ? "inline-flex" : "none";
-
-    const limBadge = document.getElementById("strokeLimitBadge");
-    const activeLimit = (game.sabotage && game.sabotage.kind === "onestroke") ? 1 : game.strokeLimit;
-    if (activeLimit > 0) {
-      limBadge.style.display = "inline-flex";
-      limBadge.textContent = `Trazos: ${game.strokesUsed}/${activeLimit}`;
-    } else limBadge.style.display = "none";
-
-    applyLocalSabotageUI(canDraw);
-
-    const myTeam = getMyTeamIdx();
-    const canSabotage = !isTvMode && (!lanMode ? team.wildcards.sabotage : (myTeam >= 0 && myTeam !== game.turnIdx && game.teams[myTeam]?.wildcards.sabotage));
-    document.getElementById("btnSabotageLive").style.display = canSabotage ? "inline-flex" : "none";
-
-    const isAllPlay = game.specialActive === "all";
-    document.getElementById("buzzerBox").style.display = isAllPlay ? "flex" : "none";
-    if (isAllPlay) {
-      if (game.buzzer) {
-        document.getElementById("btnBuzzer").style.display = "none";
-        document.getElementById("buzzerResult").style.display = "flex";
-        document.getElementById("buzzerWinnerText").textContent = `${game.buzzer.playerName} (${game.teams[game.buzzer.teamIdx].name}) tocó primero`;
-        document.getElementById("buzzerJudgeBtns").style.display = (canDraw || isLanHost || !lanMode) ? "flex" : "none";
-      } else {
-        document.getElementById("btnBuzzer").style.display = (!canDraw && !isTvMode) || !lanMode ? "block" : "none";
-        document.getElementById("buzzerResult").style.display = "none";
-      }
-    }
-    if (showCanvas) resizeCanvas();
-  }
-}
-
-function rollVirtualDice() {
-  const max = game.diceType === "virtual4" ? 4 : 6;
-  const box = document.getElementById("diceBox");
-  box.classList.add("rolling"); beep(420, 0.06); vibrate(20);
-  setTimeout(() => {
-    box.classList.remove("rolling");
-    const val = Math.floor(Math.random() * max) + 1;
-    box.textContent = val; beep(680, 0.1); vibrate(35);
-    applyDice(val);
-  }, 460);
-}
-
-function applyDice(val) {
-  game.pendingSteps = val;
-  const team = game.teams[game.turnIdx];
-  const target = Math.min(game.tiles.length, team.pos + val);
-  const tile = game.tiles[target - 1];
-  game.specialActive = tile && tile.special ? tile.special : null;
-  game.timeLeft = game.specialActive === "flash" ? Math.floor(game.baseTime / 2) : game.baseTime;
-  game.currentWord = pickWord();
-  game.strokeLimit = 0; game.strokesUsed = 0; game.sabotage = null; game.buzzer = null;
-
-  if (game.variant === "auction") {
-    game.auctionBid = 8;
-    game.auctionTeamIdx = game.turnIdx;
-    game.phase = "auction";
-  } else {
-    game.phase = "spy";
-  }
-  renderGame(); syncGameState();
-}
-
-function placeAuctionBid(teamIdx) {
-  if (game.auctionBid <= 1) return;
-  game.auctionBid--;
-  game.auctionTeamIdx = teamIdx;
-  beep(620, 0.06);
-  renderGame(); syncGameState();
-}
-function confirmAuctionWinner() {
-  game.turnIdx = game.auctionTeamIdx;
-  game.strokeLimit = game.auctionBid;
-  game.phase = "spy";
-  beep(760, 0.1);
-  renderGame(); syncGameState();
-}
-
-function revealWordCard() {
-  if (!isMyTurnToDraw()) return;
-  game.phase = "ready"; beep(560, 0.08);
-  renderGame(); syncGameState();
-}
-
-function useWildcard(type) {
-  const team = game.teams[game.turnIdx];
-  if (!team.wildcards[type]) return;
-  team.wildcards[type] = false; vibrate(25);
-  if (type === "swap") { game.currentWord = pickWord(); toast("Palabra cambiada"); }
-  else if (type === "time") { game.timeLeft += 15; toast("+15 segundos"); }
-  renderGame(); syncGameState();
-}
-
-let blindPeek = false;
-function toggleBlindPeek() { blindPeek = !blindPeek; renderGame(); }
-
-function beginDrawingTurn() {
-  blindPeek = false;
-  relayCounter = 0;
-  game.phase = "draw";
-  game.strokesUsed = 0;
-  clearCanvas(true);
-  renderGame();
-  if (window.innerWidth <= 900 && isMyTurnToDraw() && (game.medium === "canvas" || game.medium === "mixed")) {
-    document.body.classList.add("mobile-draw-fs");
-    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-    setTimeout(resizeCanvas, 60);
-  }
-  startTimer();
-  syncGameState();
-}
-
-function exitDrawFs() {
-  document.body.classList.remove("mobile-draw-fs");
-  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-  setTimeout(resizeCanvas, 60);
-}
-function showHoldWord(show) {
-  if (!game || !game.currentWord || !isMyTurnToDraw()) return;
-  document.getElementById("holdWordBtn").textContent = show ? game.currentWord.word : "Mantén para ver";
-}
-
-function startTimer() {
-  clearInterval(timerInt);
-  timerInt = setInterval(() => {
-    if (!game || game.phase !== "draw") { clearInterval(timerInt); return; }
-    if (game.buzzer) return;
-    if (lanMode && !isLanHost && !isMyTurnToDraw()) return;
-
-    game.timeLeft--;
-    relayCounter++;
-
-    if (game.variant === "relay" && relayCounter >= 10 && game.timeLeft > 0) {
-      relayCounter = 0;
-      const team = game.teams[game.turnIdx];
-      if (team.members.length > 1) {
-        team.drawerIdx = (team.drawerIdx + 1) % team.members.length;
-      }
-      beep(920, 0.12); vibrate(60);
-      toast("¡Relevo! Cambia el dibujante");
-      renderGame(); syncGameState();
-    }
-
-    if (game.sabotage && game.sabotage.until && Date.now() > game.sabotage.until) {
-      game.sabotage = null;
-      renderGame(); syncGameState();
-    }
-
-    document.getElementById("timerBadge").textContent = game.timeLeft + "s";
-    document.getElementById("fsTimer").textContent = game.timeLeft + "s";
-    if (game.timeLeft <= 5 && game.timeLeft > 0) beep(780, 0.06);
-    if (game.timeLeft <= 0) {
-      clearInterval(timerInt);
-      beep(240, 0.35, "sawtooth"); vibrate(120);
-      toast("¡Se acabó el tiempo!");
-      finishTurn(false);
-    }
-  }, 1000);
-}
-
-/* ===================== LIVE SABOTAGES ===================== */
-function openSabotageModal() { document.getElementById("sabotageModal").classList.add("open"); }
-function closeSabotageModal() { document.getElementById("sabotageModal").classList.remove("open"); }
-
-function triggerSabotage(kind) {
-  closeSabotageModal();
-  const byTeam = getMyTeamIdx();
-  if (lanMode && !isLanHost) {
-    sendWs({ type: "draw", room: lanRoom, action: "sabotage_trigger", kind, byTeam });
-    toast("Sabotaje enviado");
-  } else {
-    applySabotageHost(kind, byTeam);
-  }
-}
-
-function applySabotageHost(kind, byTeam) {
-  if (!game) return;
-  const srcTeam = game.teams[byTeam >= 0 ? byTeam : game.turnIdx];
-  if (srcTeam) srcTeam.wildcards.sabotage = false;
-  const dur = kind === "invisible" ? 12000 : (kind === "onestroke" ? 60000 : 15000);
-  game.sabotage = { kind, until: Date.now() + dur };
-  if (kind === "onestroke") game.strokesUsed = 0;
-  beep(320, 0.2, "sawtooth"); vibrate(80);
-  toast("¡Sabotaje activado!");
-  renderGame(); syncGameState();
-}
-
-function applyLocalSabotageUI(canDraw) {
-  const ban = document.getElementById("sabotageBanner");
-  const wrap = document.getElementById("canvasWrap");
-  const eraserBtn = document.getElementById("btnEraser");
-  wrap.classList.remove("inverted");
-  eraserBtn.disabled = false;
-
-  if (!game.sabotage) { ban.classList.remove("active"); return; }
-  const labels = {
-    invisible: "TINTA INVISIBLE: los trazos desaparecen en 2s",
-    inverted: "LIENZO INVERTIDO 180°",
-    onestroke: "UN SOLO TRAZO: no levantes el dedo",
-    fatbrush: "BROCHA GORDA: tamaño máximo y sin borrador"
-  };
-  ban.textContent = labels[game.sabotage.kind] || "Sabotaje activo";
-  ban.classList.add("active");
-  if (game.sabotage.kind === "inverted" && canDraw) wrap.classList.add("inverted");
-  if (game.sabotage.kind === "fatbrush" && canDraw) {
-    drawSize = 26; isEraser = false; eraserBtn.disabled = true;
-  }
-}
-
-/* ===================== BUZZER (TODOS JUEGAN) ===================== */
-function pressBuzzer() {
-  const myTeam = Math.max(0, getMyTeamIdx());
-  const myName = getMyName();
-  beep(980, 0.14); vibrate(50);
-  if (lanMode && !isLanHost) {
-    sendWs({ type: "draw", room: lanRoom, action: "buzzer_press", teamIdx: myTeam, playerName: myName });
-  } else {
-    handleBuzzerHost(myTeam, myName);
-  }
-}
-function handleBuzzerHost(teamIdx, playerName) {
-  if (!game || game.buzzer) return;
-  game.buzzer = { teamIdx, playerName };
-  renderGame(); syncGameState();
-}
-function resolveBuzzer(correct) {
-  if (!game || !game.buzzer) return;
-  if (correct) {
-    const winnerTeam = game.teams[game.buzzer.teamIdx];
-    winnerTeam.pos = Math.min(game.tiles.length, winnerTeam.pos + game.pendingSteps);
-    winnerTeam.hits++;
-    game.buzzer = null;
-    captureToMuseum(true);
-    if (winnerTeam.pos >= game.tiles.length) {
-      triggerVictory(winnerTeam);
-      return;
-    }
-    advanceToNextTurn();
-  } else {
-    game.buzzer = null;
-    toast("Sigue el dibujo...");
-    renderGame(); syncGameState();
-  }
-}
-
-/* ===================== MUSEUM CAPTURE & FINISH TURN ===================== */
-function captureToMuseum(guessed) {
-  try {
-    if (!game || !game.currentWord || strokes.length === 0) return;
-    const drawer = getCurrentDrawer();
-    const team = game.teams[game.turnIdx];
-    const dataUrl = canvas.toDataURL("image/png");
-    museumGallery.push({
-      word: game.currentWord.word,
-      author: drawer ? drawer.name : team.name,
-      guessed,
-      img: dataUrl
-    });
-    if (museumGallery.length > 12) museumGallery.shift();
-  } catch (e) {}
-}
-
-function finishTurn(guessed) {
-  clearInterval(timerInt);
-  exitDrawFs();
-  captureToMuseum(guessed);
-
-  const team = game.teams[game.turnIdx];
-  if (guessed) {
-    beep(880, 0.16); vibrate(40);
-    const mult = game.variant === "auction" ? 2 : 1;
-    const bonus = game.specialActive === "flash" ? 1 : 0;
-    team.pos = Math.min(game.tiles.length, team.pos + (game.pendingSteps * mult) + bonus);
-    team.hits++;
-    if (team.pos >= game.tiles.length) { triggerVictory(team); return; }
-  } else {
-    beep(280, 0.2);
-    if (game.variant === "auction") {
-      const rival = game.teams[(game.turnIdx + 1) % game.teams.length];
-      rival.pos = Math.min(game.tiles.length, rival.pos + 2);
-      toast(`Subasta fallida: +2 para ${rival.name}`);
-      if (rival.pos >= game.tiles.length) { triggerVictory(rival); return; }
-    }
-  }
-  advanceToNextTurn();
-}
-
-function advanceToNextTurn() {
-  const team = game.teams[game.turnIdx];
-  if (team.members && team.members.length > 0) {
-    team.drawerIdx = (team.drawerIdx + 1) % team.members.length;
-  }
-  game.turnIdx = (game.turnIdx + 1) % game.teams.length;
-  game.phase = "dice";
-  game.timeLeft = game.baseTime;
-  game.sabotage = null;
-  game.buzzer = null;
-  document.getElementById("diceBox").textContent = "?";
-  renderGame(); syncGameState();
-}
-
-function triggerVictory(team) {
-  const title = `¡${team.name} gana!`;
-  const stats = `Aciertos totales: ${team.hits}`;
-  sendWs({ type: "state", room: lanRoom, state: { screen: "win", win: { title, stats } } });
-  showWinScreen(title, stats);
-}
-
-function showWinScreen(title, stats) {
-  clearInterval(timerInt); exitDrawFs();
-  document.getElementById("winTitle").textContent = title;
-  document.getElementById("winStats").textContent = stats;
-  renderMuseum();
-  showScreen("scrWin");
-  launchConfetti();
-}
-
-function renderMuseum() {
-  const card = document.getElementById("museumCard");
-  if (!museumGallery.length) { card.style.display = "none"; return; }
-  card.style.display = "flex";
-  document.getElementById("museumCountBadge").textContent = `${museumGallery.length} obras`;
-  document.getElementById("museumGrid").innerHTML = museumGallery.map((m, idx) => `
-    <div class="museum-card">
-      <img src="${m.img}" alt="${escapeHtml(m.word)}">
-      <div class="museum-meta">
-        <strong style="font-size:0.86rem">${escapeHtml(m.word)}</strong>
-        <span class="subtitle" style="font-size:0.74rem">Por ${escapeHtml(m.author)} · ${m.guessed ? "Acertada" : "Sin acertar"}</span>
-        <button class="btn btn-sm" style="margin-top:5px" onclick="downloadMuseumItem(${idx})">Guardar PNG</button>
+<!-- ===================== UPDATE MODAL ===================== -->
+<div id="updateModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="row between">
+      <div class="row" style="gap:8px">
+        <h3>Actualizaciones</h3>
+        <span id="updateStatusBadge" class="badge neutral">APK</span>
       </div>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="closeUpdateModal()">✕</button>
     </div>
-  `).join("");
-}
+    <h2 id="updateTitle" style="font-size:1.25rem">Comprobando versión...</h2>
+    <p id="updateDesc" class="subtitle"></p>
+    <div id="updateNotesBox" class="update-notes-box" style="display:none"></div>
+    <div id="updateProgressWrap" class="update-progress-wrap">
+      <div class="update-progress-track">
+        <div id="updateProgressFill" class="update-progress-fill"></div>
+      </div>
+      <span id="updateProgressText" class="subtitle" style="font-size:0.78rem">Descargando...</span>
+    </div>
+    <button type="button" id="btnInstallUpdate" class="btn btn-success btn-block" style="display:none" onclick="startApkUpdate()">Descargar e Instalar</button>
+    <button type="button" id="btnRetryUpdate" class="btn btn-primary btn-block" style="display:none" onclick="checkAppUpdate()">Buscar de nuevo</button>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="closeUpdateModal()">Cerrar</button>
+  </div>
+</div>
 
-function downloadMuseumItem(idx) {
-  const m = museumGallery[idx]; if (!m) return;
-  const a = document.createElement("a");
-  a.href = m.img;
-  a.download = `drawdle-${m.word.toLowerCase().replace(/\s+/g,'-')}.png`;
-  a.click();
-}
-function returnHomeFromWin() { stopConfetti(); showScreen("scrHome"); }
-function confirmExit() {
-  clearInterval(timerInt); exitDrawFs();
-  showScreen(lanMode && isLanHost ? "scrLobby" : "scrHome");
-}
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-/* ===================== IMPOSTOR MODE (ARTISTA FALSO) ===================== */
-let imp = null;
-let impStrokes = [];
-let impCurrStroke = null;
-const impCanvas = document.getElementById("impCanvas");
-const impCtx = impCanvas.getContext("2d");
-
-function startImpostorGame() {
-  let players = [];
-  if (setupMode === "lan") {
-    players = lobbyPlayers.filter(p => p.team !== -1).map(p => ({ id: p.id, name: p.name }));
-  } else {
-    const raw = document.getElementById("impostorLocalNames").value.split(",").map(s => s.trim()).filter(Boolean);
-    players = raw.map((name, i) => ({ id: "loc_" + i, name }));
-  }
-  if (players.length < 3) { toast("Se necesitan al menos 3 jugadores para El Impostor"); return; }
-
-  const wordObj = pickWord();
-  const impostorIdx = Math.floor(Math.random() * players.length);
-  impStrokes = [];
-  imp = {
-    mode: setupMode,
-    players,
-    impostorId: players[impostorIdx].id,
-    word: wordObj.word,
-    cat: wordObj.cat,
-    phase: setupMode === "lan" ? "draw" : "reveal",
-    revealIdx: 0,
-    round: 1,
-    turnIdx: 0,
-    votes: {}
-  };
-  showScreen("scrImpostor");
-  renderImpostor();
-  syncImpostorState();
-}
-
-function syncImpostorState() {
-  sendWs({ type: "state", room: lanRoom, state: { screen: "impostor", imp } });
-}
-
-function renderImpostor() {
-  if (!imp) return;
-  document.getElementById("impRoundBadge").textContent = `Ronda ${imp.round}/2`;
-  document.getElementById("impRevealCard").style.display = imp.phase === "reveal" ? "flex" : "none";
-  document.getElementById("impDrawCard").style.display = imp.phase === "draw" ? "flex" : "none";
-  document.getElementById("impVoteCard").style.display = imp.phase === "vote" ? "flex" : "none";
-  document.getElementById("impResultCard").style.display = imp.phase === "result" ? "flex" : "none";
-
-  if (imp.phase === "reveal") {
-    const p = imp.players[imp.revealIdx];
-    document.getElementById("impPlayerTitle").textContent = `Pasa el teléfono a ${p.name}`;
-    document.getElementById("impSecretBox").style.display = "none";
-    document.getElementById("btnImpShowRole").style.display = "inline-flex";
-    document.getElementById("btnImpNextRole").style.display = "none";
-  } else if (imp.phase === "draw") {
-    const cur = imp.players[imp.turnIdx];
-    const isMy = imp.mode === "local" || cur.id === myClientId;
-    const amImpostor = (imp.mode === "lan" && myClientId === imp.impostorId);
-    const wordNote = imp.mode === "lan"
-      ? (isTvMode ? "Modo TV" : (amImpostor ? `ERES EL IMPOSTOR (${imp.cat})` : `Palabra: ${imp.word}`))
-      : `Categoría: ${imp.cat}`;
-    document.getElementById("impTurnText").textContent = `${isMy ? "Tu turno" : "Turno de " + cur.name} · ${wordNote}`;
-    document.getElementById("impDrawHint").textContent = isMy
-      ? "Haz 1 solo trazo continuo. Al soltar el dedo pasa al siguiente jugador."
-      : `Esperando el trazo de ${cur.name}...`;
-    resizeImpCanvas();
-  } else if (imp.phase === "vote") {
-    const myVoted = imp.votes[myClientId];
-    document.getElementById("impVoteList").innerHTML = imp.players.map(p => {
-      const count = Object.values(imp.votes).filter(v => v === p.id).length;
-      return `<button class="btn btn-block" onclick="castImpVote('${p.id}')" ${imp.mode==='lan'&&myVoted?'disabled':''}>
-        ${escapeHtml(p.name)} ${count > 0 ? `(${count} votos)` : ""}
-      </button>`;
-    }).join("");
-    document.getElementById("btnImpRevealResult").style.display = (!lanMode || isLanHost) ? "inline-flex" : "none";
-  } else if (imp.phase === "result") {
-    const impPlayer = imp.players.find(p => p.id === imp.impostorId);
-    const counts = {};
-    Object.values(imp.votes).forEach(v => counts[v] = (counts[v] || 0) + 1);
-    let topId = null, topC = -1;
-    Object.entries(counts).forEach(([k, v]) => { if (v > topC) { topC = v; topId = k; } });
-    const caught = topId === imp.impostorId;
-    document.getElementById("impResultTitle").textContent = caught ? "¡Atraparon al Impostor!" : "¡El Impostor escapó!";
-    document.getElementById("impResultDesc").textContent = `El impostor era ${impPlayer ? impPlayer.name : "?"} · La palabra era "${imp.word}".`;
-    document.getElementById("impFinalImg").src = impCanvas.toDataURL("image/png");
-    if (caught) launchConfetti();
-  }
-}
-
-function impShowRole() {
-  const p = imp.players[imp.revealIdx];
-  const isImp = p.id === imp.impostorId;
-  document.getElementById("impCatText").textContent = "Categoría: " + imp.cat;
-  document.getElementById("impWordText").textContent = isImp ? "ERES EL IMPOSTOR" : imp.word;
-  document.getElementById("impSecretBox").style.display = "block";
-  document.getElementById("btnImpShowRole").style.display = "none";
-  document.getElementById("btnImpNextRole").style.display = "inline-flex";
-}
-function impNextRole() {
-  imp.revealIdx++;
-  if (imp.revealIdx >= imp.players.length) imp.phase = "draw";
-  renderImpostor(); syncImpostorState();
-}
-
-function resizeImpCanvas() {
-  const p = impCanvas.parentElement; if (!p || p.clientWidth === 0) return;
-  const dpr = window.devicePixelRatio || 1;
-  impCanvas.width = p.clientWidth * dpr; impCanvas.height = p.clientHeight * dpr;
-  impCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  redrawImp();
-}
-function redrawImp() {
-  impCtx.fillStyle = "#fff"; impCtx.fillRect(0, 0, impCanvas.clientWidth, impCanvas.clientHeight);
-  impStrokes.forEach(s => {
-    if (!s.pts || !s.pts.length) return;
-    const w = impCanvas.clientWidth, h = impCanvas.clientHeight;
-    impCtx.save(); impCtx.lineCap = "round"; impCtx.lineJoin = "round";
-    impCtx.strokeStyle = s.color; impCtx.lineWidth = 6;
-    impCtx.beginPath(); impCtx.moveTo(s.pts[0].x * w, s.pts[0].y * h);
-    for (let i = 1; i < s.pts.length; i++) impCtx.lineTo(s.pts[i].x * w, s.pts[i].y * h);
-    impCtx.stroke(); impCtx.restore();
-  });
-}
-impCanvas.addEventListener("pointerdown", e => {
-  if (!imp || imp.phase !== "draw") return;
-  const cur = imp.players[imp.turnIdx];
-  if (imp.mode === "lan" && cur.id !== myClientId) return;
-  impCanvas.setPointerCapture(e.pointerId);
-  const r = impCanvas.getBoundingClientRect();
-  const col = TEAM_COLORS[imp.turnIdx % TEAM_COLORS.length];
-  impCurrStroke = { color: col, pts: [{ x: (e.clientX - r.left)/r.width, y: (e.clientY - r.top)/r.height }] };
-  impStrokes.push(impCurrStroke); redrawImp();
-});
-impCanvas.addEventListener("pointermove", e => {
-  if (!impCurrStroke) return;
-  const r = impCanvas.getBoundingClientRect();
-  impCurrStroke.pts.push({ x: (e.clientX - r.left)/r.width, y: (e.clientY - r.top)/r.height });
-  redrawImp();
-});
-impCanvas.addEventListener("pointerup", () => {
-  if (!impCurrStroke) return;
-  const finished = impCurrStroke; impCurrStroke = null;
-  sendWs({ type: "draw", room: lanRoom, action: "imp_stroke", stroke: finished });
-  advanceImpTurn();
-});
-function handleImpRemoteStroke(s) {
-  if (s) { impStrokes.push(s); redrawImp(); }
-  if (isLanHost) advanceImpTurn();
-}
-function advanceImpTurn() {
-  if (!imp || imp.phase !== "draw") return;
-  imp.turnIdx++;
-  if (imp.turnIdx >= imp.players.length) {
-    imp.turnIdx = 0; imp.round++;
-    if (imp.round > 2) imp.phase = "vote";
-  }
-  beep(640, 0.08); renderImpostor(); syncImpostorState();
-}
-function castImpVote(targetId) {
-  if (imp.mode === "lan" && !isLanHost) {
-    sendWs({ type: "draw", room: lanRoom, action: "imp_vote", voterId: myClientId, targetId });
-    toast("Voto enviado");
-  } else {
-    handleImpVoteHost(imp.mode === "local" ? ("v_" + Object.keys(imp.votes).length) : myClientId, targetId);
-  }
-}
-function handleImpVoteHost(voterId, targetId) {
-  if (!imp) return;
-  imp.votes[voterId] = targetId;
-  renderImpostor(); syncImpostorState();
-}
-function impFinishVoting() {
-  imp.phase = "result"; renderImpostor(); syncImpostorState();
-}
-function downloadImpDrawing() {
-  const a = document.createElement("a");
-  a.href = impCanvas.toDataURL("image/png");
-  a.download = `drawdle-impostor-${imp.word.toLowerCase()}.png`;
-  a.click();
-}
-
-/* ===================== CONFETTI ===================== */
-let confettiRaf = null;
-function launchConfetti() {
-  const c = document.getElementById("confettiCanvas");
-  c.style.display = "block"; c.width = window.innerWidth; c.height = window.innerHeight;
-  const x = c.getContext("2d");
-  const pieces = Array.from({ length: 85 }, () => ({
-    x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.6,
-    w: 7 + Math.random() * 6, h: 5 + Math.random() * 5,
-    vy: 2.5 + Math.random() * 3.5, vx: (Math.random() - 0.5) * 2.2,
-    rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.2,
-    col: TEAM_COLORS[Math.floor(Math.random() * TEAM_COLORS.length)]
-  }));
-  const tick = () => {
-    x.clearRect(0, 0, c.width, c.height);
-    pieces.forEach(p => {
-      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
-      if (p.y > c.height + 20) p.y = -20;
-      x.save(); x.translate(p.x, p.y); x.rotate(p.rot);
-      x.fillStyle = p.col; x.fillRect(-p.w/2, -p.h/2, p.w, p.h); x.restore();
-    });
-    confettiRaf = requestAnimationFrame(tick);
-  };
-  cancelAnimationFrame(confettiRaf); tick();
-}
-function stopConfetti() { cancelAnimationFrame(confettiRaf); document.getElementById("confettiCanvas").style.display = "none"; }
-
-/* ===================== SMOOTH BEZIER CANVAS ===================== */
-const canvas = document.getElementById("drawCanvas");
-const ctx = canvas.getContext("2d");
-let strokes = [], currentStroke = null, drawColor = DRAW_COLORS[0], drawSize = 7, isEraser = false;
-
-function initPalette() {
-  document.getElementById("colorPalette").innerHTML = DRAW_COLORS.map((c, i) =>
-    `<div class="color-dot ${i===0?'active':''}" style="background:${c}" onclick="pickColor('${c}', this)"></div>`
-  ).join("");
-}
-function pickColor(c, el) {
-  drawColor = c; isEraser = false;
-  document.querySelectorAll(".color-dot").forEach(d => d.classList.remove("active"));
-  if (el) el.classList.add("active");
-}
-function setSize(s) {
-  if (game && game.sabotage && game.sabotage.kind === "fatbrush") return;
-  drawSize = s;
-}
-function setEraser() {
-  if (game && game.sabotage && game.sabotage.kind === "fatbrush") return;
-  isEraser = true;
-}
-
-function resizeCanvas() {
-  const wrap = document.getElementById("canvasWrap");
-  if (!wrap || wrap.clientWidth === 0) return;
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = wrap.clientWidth * dpr; canvas.height = wrap.clientHeight * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  redrawAll();
-}
-
-function getPt(e) {
-  const r = canvas.getBoundingClientRect();
-  let nx = (e.clientX - r.left) / r.width;
-  let ny = (e.clientY - r.top) / r.height;
-  if (document.getElementById("canvasWrap").classList.contains("inverted")) {
-    nx = 1 - nx; ny = 1 - ny;
-  }
-  return { x: nx, y: ny };
-}
-
-function drawSmoothStroke(s) {
-  if (!s.pts || s.pts.length === 0) return;
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-  ctx.strokeStyle = s.eraser ? "#ffffff" : s.color;
-  ctx.lineWidth = s.eraser ? s.size * 2.2 : s.size;
-  ctx.beginPath();
-  const p0 = s.pts[0]; ctx.moveTo(p0.x * w, p0.y * h);
-  if (s.pts.length === 1) ctx.lineTo(p0.x * w + 0.1, p0.y * h + 0.1);
-  else {
-    for (let i = 1; i < s.pts.length - 1; i++) {
-      const mx = ((s.pts[i].x + s.pts[i + 1].x) / 2) * w;
-      const my = ((s.pts[i].y + s.pts[i + 1].y) / 2) * h;
-      ctx.quadraticCurveTo(s.pts[i].x * w, s.pts[i].y * h, mx, my);
-    }
-    const last = s.pts[s.pts.length - 1];
-    ctx.lineTo(last.x * w, last.y * h);
-  }
-  ctx.stroke(); ctx.restore();
-}
-
-function redrawAll() {
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
-  strokes.forEach(drawSmoothStroke);
-}
-
-canvas.addEventListener("pointerdown", e => {
-  if (!game || game.phase !== "draw" || !isMyTurnToDraw()) return;
-  const activeLimit = (game.sabotage && game.sabotage.kind === "onestroke") ? 1 : game.strokeLimit;
-  if (activeLimit > 0 && game.strokesUsed >= activeLimit) {
-    toast("Límite de trazos alcanzado");
-    return;
-  }
-  canvas.setPointerCapture(e.pointerId);
-  const sz = (game.sabotage && game.sabotage.kind === "fatbrush") ? 26 : drawSize;
-  currentStroke = { id: Math.random().toString(36).slice(2,8), color: drawColor, size: sz, eraser: isEraser, pts: [getPt(e)] };
-  strokes.push(currentStroke);
-  redrawAll();
-});
-
-canvas.addEventListener("pointermove", e => {
-  if (!currentStroke) return;
-  currentStroke.pts.push(getPt(e));
-  redrawAll();
-});
-
-canvas.addEventListener("pointerup", () => {
-  if (!currentStroke) return;
-  const doneStroke = currentStroke;
-  currentStroke = null;
-  game.strokesUsed++;
-  sendWs({ type: "draw", room: lanRoom, action: "stroke", stroke: doneStroke });
-
-  if (game.sabotage && game.sabotage.kind === "invisible") {
-    setTimeout(() => {
-      strokes = strokes.filter(s => s.id !== doneStroke.id);
-      redrawAll();
-    }, 2000);
-  }
-  renderGame();
-  syncGameState();
-});
-
-function undoStroke() {
-  if (!isMyTurnToDraw()) return;
-  strokes.pop(); redrawAll();
-  sendWs({ type: "draw", room: lanRoom, action: "undo" });
-}
-function clearCanvas(broadcast) {
-  strokes = []; redrawAll();
-  if (broadcast) sendWs({ type: "draw", room: lanRoom, action: "clear" });
-}
-function handleRemoteDraw(msg) {
-  if (msg.action === "stroke" && msg.stroke) {
-    strokes.push(msg.stroke);
-    if (game && game.sabotage && game.sabotage.kind === "invisible") {
-      const sid = msg.stroke.id;
-      setTimeout(() => { strokes = strokes.filter(s => s.id !== sid); redrawAll(); }, 2000);
-    }
-  }
-  else if (msg.action === "undo") strokes.pop();
-  else if (msg.action === "clear") strokes = [];
-  redrawAll();
-}
-
-/* ===================== WORDS MODAL ===================== */
-function openWordsModal() {
-  document.getElementById("newWordCat").innerHTML = Object.keys(wordBank).map(c => `<option value="${c}">${c}</option>`).join("");
-  document.getElementById("wordsModal").classList.add("open");
-}
-function closeWordsModal() { document.getElementById("wordsModal").classList.remove("open"); }
-function addCustomWord() {
-  const cat = document.getElementById("newWordCat").value;
-  const val = document.getElementById("newWordInput").value.trim();
-  if (!val) return;
-  wordBank[cat].push(val); saveWords();
-  document.getElementById("newWordInput").value = ""; toast("Palabra agregada");
-}
-function exportWordsJson() {
-  const blob = new Blob([JSON.stringify(wordBank, null, 2)], { type: "application/json" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "drawdle-palabras.json"; a.click();
-}
-function importWordsJson(ev) {
-  const f = ev.target.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = () => {
-    try {
-      const data = JSON.parse(r.result);
-      Object.keys(data).forEach(k => {
-        if (!wordBank[k]) wordBank[k] = [];
-        data[k].forEach(w => { if (!wordBank[k].includes(w)) wordBank[k].push(w); });
-      });
-      saveWords(); toast("Paquete importado");
-    } catch (e) { toast("JSON inválido"); }
-  };
-  r.readAsText(f);
-}
-function resetUsedWords() { usedWords.clear(); saveUsed(); toast("Historial reiniciado"); }
-
-/* ===================== UI HELPERS ===================== */
-function showScreen(id) {
-  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-  document.getElementById(id).classList.add("active");
-}
-function toast(msg) {
-  const t = document.getElementById("toast");
-  t.textContent = msg; t.style.display = "block";
-  clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = "none", 2600);
-}
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-}
-
-window.addEventListener("resize", () => { resizeCanvas(); resizeImpCanvas(); });
-initPalette();
-updateWordCount();
-</script>
+<script src="./js/data.js"></script>
+<script src="./js/qr.js"></script>
+<script src="./js/canvas.js"></script>
+<script src="./js/lan.js"></script>
+<script src="./js/updater.js"></script>
+<script src="./js/game.js"></script>
 </body>
 </html>
