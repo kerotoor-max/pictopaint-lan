@@ -910,4 +910,82 @@ async function generateAiMatchAwards(gallery) {
   return { awards, model: res.model };
 }
 
+async function judgeDuelRoundWithAi(word, cat, entries) {
+  if (!hasConfiguredGeminiKey()) {
+    const err = new Error("Conecta tu clave de Google Gemini en Ajustes para usar el Jurado IA.");
+    err.status = 400;
+    throw err;
+  }
+  const list = Array.isArray(entries) ? entries : [];
+  if (list.length === 0) {
+    throw new Error("No hay dibujos para evaluar.");
+  }
+
+  const parts = [
+    {
+      text: [
+        "Eres el jurado de arte más divertido, observador y justo del duelo de dibujo Drawdle VS.",
+        `Evalúa estos ${list.length} dibujos simultáneos de la palabra "${word || "---"}" (categoría: "${cat || "General"}").`,
+        "Reglas estrictas:",
+        "- Puntúa CADA dibujo del 1 al 10 (entero).",
+        "- Si hay dibujo en blanco (strokeCount=0), dale puntaje 1 y una broma cariñosa.",
+        "- En 1v1 evita empatar el primer lugar si uno está claramente mejor o es más ingenioso.",
+        "- Escribe comment en español (máx 105 caracteres) describiendo algo real que se vea en el dibujo.",
+        "- Asigna un badge corto en español (máx 24 caracteres, ej. 'Más fiel', 'Pura comedia', 'Arte abstracto', 'Gran detalle').",
+        "- Incluye un summary gracioso de 1 frase sobre la batalla (máx 130 caracteres).",
+        "Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:",
+        '{"summary":"Frase corta divertida","scores":[{"index":0,"score":9,"badge":"Más fiel","comment":"Comentario breve basado en el dibujo"}]}',
+        "No omitas ningún índice del 0 al " + (list.length - 1) + "."
+      ].join("\n")
+    }
+  ];
+
+  list.forEach((entry, idx) => {
+    parts.push({
+      text: `Dibujo #${idx}: autor="${entry.name || "Jugador"}", strokeCount=${Number(entry.strokeCount) || 0}, colorCount=${Number(entry.colorCount) || 1}`
+    });
+    const imgStr = String(entry.img || "");
+    const comma = imgStr.indexOf(",");
+    if (imgStr.startsWith("data:image/") && comma > 0) {
+      const mimeMatch = imgStr.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+      const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const base64 = imgStr.slice(comma + 1);
+      if (base64) {
+        parts.push({ inline_data: { mime_type: mimeType, data: base64 } });
+      }
+    }
+  });
+
+  const res = await geminiGenerate({ parts, expectJson: true, timeoutMs: 35000 });
+  const rawScores = Array.isArray(res.json?.scores) ? res.json.scores : [];
+  const scoresById = {};
+
+  for (const raw of rawScores) {
+    if (!raw || typeof raw !== "object") continue;
+    const idx = parseInt(raw.index, 10);
+    if (isNaN(idx) || idx < 0 || idx >= list.length) continue;
+    const entry = list[idx];
+    const numScore = parseInt(raw.score, 10);
+    const score = isNaN(numScore) ? 5 : Math.max(1, Math.min(10, numScore));
+    const badge = String(raw.badge || "").trim().slice(0, 24) || (score >= 8 ? "Obra maestra" : (score >= 5 ? "Buen intento" : "Arte abstracto"));
+    const comment = String(raw.comment || "").trim().slice(0, 110) || "¡Se notó la creatividad bajo presión!";
+    scoresById[entry.id] = { score, badge, comment };
+  }
+
+  // Ensure every entry always has a valid sanitized score
+  list.forEach((entry) => {
+    if (!scoresById[entry.id]) {
+      const isEmpty = (Number(entry.strokeCount) || 0) <= 0;
+      scoresById[entry.id] = {
+        score: isEmpty ? 1 : 5,
+        badge: isEmpty ? "Lienzo zen" : "Buen intento",
+        comment: isEmpty ? "¡Se congeló frente al lienzo en blanco!" : "¡Defendió el honor hasta el último segundo!"
+      };
+    }
+  });
+
+  const summary = String(res.json?.summary || "").trim().slice(0, 130) || "¡Gran duelo sobre la pizarra!";
+  return { summary, scoresById, model: res.model };
+}
+
 syncAiSettingsUI();

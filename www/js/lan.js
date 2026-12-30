@@ -654,7 +654,7 @@ function clearRoomSecrets() {
 
 function broadcastState(stateObj, opts = {}) {
   if (!lanMode || !isLanHost) return;
-  const appVersion = typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.3";
+  const appVersion = typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.4.0";
   const nextState = (stateObj && typeof stateObj === "object") ? { ...stateObj, appVersion } : stateObj;
   sendWs({
     type: "state",
@@ -774,7 +774,7 @@ function connectWs(ip, port) {
         name: getMyName(),
         isHost: isLanHost,
         isTv: isTvMode,
-        appVersion: typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.3.3"
+        appVersion: typeof FALLBACK_APP_VERSION === "string" ? FALLBACK_APP_VERSION : "1.4.0"
       });
 
       if (isLanHost) {
@@ -880,6 +880,12 @@ function handleWsMessage(msg) {
   }
 
   if (msg.type === "museum_item") {
+    if (msg.item && msg.item.kind === "duel_entry") {
+      if (typeof mergeDuelArtItem === "function") {
+        mergeDuelArtItem(msg.item);
+      }
+      return;
+    }
     if (!isLanHost && msg.item && typeof mergeMuseumItem === "function") {
       mergeMuseumItem(msg.item);
     }
@@ -960,12 +966,14 @@ function applyRemoteState(st) {
     if (typeof exitDrawFs === "function") exitDrawFs();
     if (typeof clearCanvas === "function") clearCanvas(false);
     if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
+    if (typeof resetDuelLocalState === "function") resetDuelLocalState();
     if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
     const sumOv = document.getElementById("turnSummaryOverlay");
     if (sumOv) sumOv.classList.remove("open");
     document.body.classList.remove("game-drawing");
     if (typeof game !== "undefined") game = null;
     if (typeof imp !== "undefined") imp = null;
+    if (typeof duel !== "undefined") duel = null;
     renderLobby();
     showScreen("scrLobby");
   } else if (st.screen === "game" && st.game) {
@@ -975,6 +983,10 @@ function applyRemoteState(st) {
   } else if (st.screen === "impostor" && st.imp) {
     if (typeof applyRemoteImpostorState === "function") {
       applyRemoteImpostorState(st.imp);
+    }
+  } else if (st.screen === "duel" && st.duel) {
+    if (typeof applyRemoteDuelState === "function") {
+      applyRemoteDuelState(st.duel);
     }
   } else if (st.screen === "win" && st.win) {
     if (st.winAwards && typeof setWinAwardsFromSync === "function") {
@@ -1103,15 +1115,22 @@ function syncMemberOnlineStatus(clientId, online) {
       if (p.id === clientId) p.online = online;
     });
   }
+  if (typeof duel !== "undefined" && duel && Array.isArray(duel.players)) {
+    duel.players.forEach((p) => {
+      if (p.id === clientId) p.online = online;
+    });
+  }
 }
 
 function isMatchActive() {
   const scrGame = document.getElementById("scrGame");
   const scrImp = document.getElementById("scrImpostor");
+  const scrDuel = document.getElementById("scrDuel");
   const scrWin = document.getElementById("scrWin");
   return (
     (scrGame && scrGame.classList.contains("active")) ||
     (scrImp && scrImp.classList.contains("active")) ||
+    (scrDuel && scrDuel.classList.contains("active")) ||
     (scrWin && scrWin.classList.contains("active"))
   );
 }
@@ -1120,6 +1139,7 @@ function syncCurrentScreenToRoom(opts = {}) {
   if (!isLanHost) return;
   const scrGame = document.getElementById("scrGame");
   const scrImp = document.getElementById("scrImpostor");
+  const scrDuel = document.getElementById("scrDuel");
   const scrWin = document.getElementById("scrWin");
 
   if (scrGame && scrGame.classList.contains("active") && typeof game !== "undefined" && game) {
@@ -1131,6 +1151,11 @@ function syncCurrentScreenToRoom(opts = {}) {
     syncImpostorState();
     if (opts.reSendSecretsFor && typeof sendImpostorSecretTo === "function") {
       sendImpostorSecretTo(opts.reSendSecretsFor);
+    }
+  } else if (scrDuel && scrDuel.classList.contains("active") && typeof duel !== "undefined" && duel) {
+    if (typeof syncDuelState === "function") syncDuelState();
+    if (duel.phase === "reveal" && typeof broadcastDuelArtForCurrentRound === "function") {
+      broadcastDuelArtForCurrentRound();
     }
   } else if (scrWin && scrWin.classList.contains("active") && typeof lastWinPayload !== "undefined" && lastWinPayload) {
     broadcastState({
