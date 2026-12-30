@@ -61,6 +61,7 @@ function initPalette() {
     return `<button type="button" class="color-dot ${i === 0 ? "active" : ""}" data-color="${c}" style="background:${c}" aria-label="${label}" title="${label}" onclick="pickColor('${c}', this)"></button>`;
   }).join("");
   syncToolActiveUI();
+  if (typeof initDuelPalette === "function") initDuelPalette();
 }
 
 function syncToolActiveUI() {
@@ -427,6 +428,9 @@ function forceFinishActiveStroke() {
   }
   if (impCurrStroke) {
     finishLocalImpStroke(false);
+  }
+  if (typeof duelCurrStroke !== "undefined" && duelCurrStroke && typeof finishLocalDuelStroke === "function") {
+    finishLocalDuelStroke();
   }
 }
 
@@ -803,26 +807,266 @@ function resetImpCanvasLocal() {
   rebuildImpCommitted();
 }
 
+/* ===================== PRIVATE DUELO VS CANVAS ENGINE (NO LIVE BROADCAST) ===================== */
+const duelCanvas = document.getElementById("duelCanvas");
+const duelCtx = duelCanvas ? duelCanvas.getContext("2d") : null;
+const duelCommitted = document.createElement("canvas");
+const duelCommittedCtx = duelCommitted.getContext("2d");
+
+let duelStrokes = [];
+let duelUndoneStrokes = [];
+let duelCurrStroke = null;
+let duelColor = DRAW_COLORS[0];
+let duelSize = 7;
+let duelIsEraser = false;
+let duelDrawLocked = false;
+let duelLastW = 0;
+let duelLastH = 0;
+let duelLastDpr = 1;
+let duelRaf = null;
+
+function initDuelPalette() {
+  const box = document.getElementById("duelColorPalette");
+  if (!box) return;
+  box.innerHTML = DRAW_COLORS.map((c, i) => {
+    const label = (typeof DRAW_COLOR_NAMES !== "undefined" && DRAW_COLOR_NAMES[c]) || c;
+    return `<button type="button" class="color-dot ${i === 0 ? "active" : ""}" data-color="${c}" style="background:${c}" aria-label="${label}" title="${label}" onclick="pickDuelColor('${c}', this)"></button>`;
+  }).join("");
+  syncDuelToolUI();
+}
+
+function syncDuelToolUI() {
+  document.querySelectorAll(".duel-size-btn").forEach((btn) => {
+    const s = parseInt(btn.dataset.size, 10);
+    btn.classList.toggle("active", !duelIsEraser && duelSize === s);
+  });
+  const eraserBtn = document.getElementById("btnDuelEraser");
+  if (eraserBtn) eraserBtn.classList.toggle("active", duelIsEraser);
+  const redoBtn = document.getElementById("btnDuelRedo");
+  if (redoBtn) redoBtn.disabled = duelUndoneStrokes.length === 0 || duelDrawLocked;
+  const undoBtn = document.getElementById("btnDuelUndo");
+  if (undoBtn) undoBtn.disabled = duelStrokes.length === 0 || duelDrawLocked;
+  const clearBtn = document.getElementById("btnDuelClear");
+  if (clearBtn) clearBtn.disabled = duelDrawLocked;
+  document.querySelectorAll("#duelColorPalette .color-dot").forEach((dot) => {
+    const dc = (dot.getAttribute("data-color") || "").toLowerCase();
+    dot.classList.toggle("active", !duelIsEraser && dc === duelColor.toLowerCase());
+  });
+}
+
+function pickDuelColor(c, el) {
+  duelColor = c;
+  duelIsEraser = false;
+  if (el && typeof el.scrollIntoView === "function") {
+    try { el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+  }
+  syncDuelToolUI();
+}
+
+function setDuelSize(s) {
+  duelSize = s;
+  duelIsEraser = false;
+  syncDuelToolUI();
+}
+
+function setDuelEraser() {
+  duelIsEraser = !duelIsEraser;
+  syncDuelToolUI();
+}
+
+function setDuelCanvasLocked(locked) {
+  duelDrawLocked = Boolean(locked);
+  syncDuelToolUI();
+}
+
+function getDuelPt(e) {
+  const rect = duelCanvas.getBoundingClientRect();
+  return {
+    x: quantize((e.clientX - rect.left) / Math.max(1, rect.width)),
+    y: quantize((e.clientY - rect.top) / Math.max(1, rect.height))
+  };
+}
+
+function resizeDuelCanvas(force = false) {
+  if (!duelCanvas || !duelCtx) return;
+  const wrap = duelCanvas.parentElement;
+  if (!wrap) return;
+  const w = Math.floor(wrap.clientWidth);
+  const h = Math.floor(wrap.clientHeight);
+  if (w < 10 || h < 10) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!force && w === duelLastW && h === duelLastH && dpr === duelLastDpr) return;
+  duelLastW = w;
+  duelLastH = h;
+  duelLastDpr = dpr;
+  duelCanvas.width = Math.floor(w * dpr);
+  duelCanvas.height = Math.floor(h * dpr);
+  duelCommitted.width = duelCanvas.width;
+  duelCommitted.height = duelCanvas.height;
+  duelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  duelCommittedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  redrawDuelCommitted();
+  renderDuelLive();
+}
+
+function redrawDuelCommitted() {
+  if (!duelCommittedCtx || duelLastW <= 0 || duelLastH <= 0) return;
+  duelCommittedCtx.fillStyle = "#FFFFFF";
+  duelCommittedCtx.fillRect(0, 0, duelLastW, duelLastH);
+  for (const s of duelStrokes) {
+    drawSmoothStroke(duelCommittedCtx, s, duelLastW, duelLastH);
+  }
+}
+
+function renderDuelLive() {
+  if (!duelCtx || duelLastW <= 0 || duelLastH <= 0) return;
+  duelCtx.clearRect(0, 0, duelLastW, duelLastH);
+  duelCtx.fillStyle = "#FFFFFF";
+  duelCtx.fillRect(0, 0, duelLastW, duelLastH);
+  duelCtx.drawImage(duelCommitted, 0, 0, duelLastW, duelLastH);
+  if (duelCurrStroke) {
+    drawSmoothStroke(duelCtx, duelCurrStroke, duelLastW, duelLastH);
+  }
+}
+
+function scheduleDuelRender() {
+  if (duelRaf) return;
+  duelRaf = requestAnimationFrame(() => {
+    duelRaf = null;
+    renderDuelLive();
+  });
+}
+
+function finishLocalDuelStroke() {
+  if (!duelCurrStroke) return;
+  const done = duelCurrStroke;
+  duelCurrStroke = null;
+  duelStrokes.push(done);
+  duelUndoneStrokes = [];
+  if (duelCommittedCtx && duelLastW > 0 && duelLastH > 0) {
+    drawSmoothStroke(duelCommittedCtx, done, duelLastW, duelLastH);
+  }
+  scheduleDuelRender();
+  syncDuelToolUI();
+}
+
+function undoDuelStroke() {
+  if (duelDrawLocked || duelStrokes.length === 0) return;
+  duelUndoneStrokes.push(duelStrokes.pop());
+  redrawDuelCommitted();
+  scheduleDuelRender();
+  syncDuelToolUI();
+}
+
+function redoDuelStroke() {
+  if (duelDrawLocked || duelUndoneStrokes.length === 0) return;
+  duelStrokes.push(duelUndoneStrokes.pop());
+  redrawDuelCommitted();
+  scheduleDuelRender();
+  syncDuelToolUI();
+}
+
+function clearDuelCanvas() {
+  if (duelDrawLocked) return;
+  resetDuelCanvasLocal();
+}
+
+function resetDuelCanvasLocal() {
+  duelCurrStroke = null;
+  duelStrokes = [];
+  duelUndoneStrokes = [];
+  if (duelCommittedCtx && duelLastW > 0 && duelLastH > 0) {
+    duelCommittedCtx.fillStyle = "#FFFFFF";
+    duelCommittedCtx.fillRect(0, 0, duelLastW, duelLastH);
+  }
+  if (duelCtx && duelLastW > 0 && duelLastH > 0) {
+    duelCtx.fillStyle = "#FFFFFF";
+    duelCtx.fillRect(0, 0, duelLastW, duelLastH);
+  }
+  syncDuelToolUI();
+}
+
+function exportDuelCanvasDataUrl(width = 480, height = 360) {
+  if (duelCurrStroke) finishLocalDuelStroke();
+  const off = document.createElement("canvas");
+  off.width = width;
+  off.height = height;
+  const octx = off.getContext("2d");
+  octx.fillStyle = "#FFFFFF";
+  octx.fillRect(0, 0, width, height);
+  const colorSet = new Set();
+  for (const s of duelStrokes) {
+    drawSmoothStroke(octx, s, width, height);
+    if (!s.eraser && s.color) colorSet.add(String(s.color).toLowerCase());
+  }
+  return {
+    img: off.toDataURL("image/jpeg", 0.78),
+    strokeCount: duelStrokes.length,
+    colorCount: Math.max(duelStrokes.length > 0 ? 1 : 0, colorSet.size)
+  };
+}
+
+if (duelCanvas) {
+  duelCanvas.addEventListener("pointerdown", (e) => {
+    if (duelDrawLocked) return;
+    if (typeof duel === "undefined" || !duel || duel.phase !== "draw") return;
+    try { duelCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    if (typeof ensureAudio === "function") ensureAudio();
+    const pt = getDuelPt(e);
+    duelCurrStroke = {
+      id: "ds_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+      color: duelIsEraser ? "#FFFFFF" : duelColor,
+      size: duelSize,
+      eraser: duelIsEraser,
+      pts: [pt]
+    };
+    scheduleDuelRender();
+  });
+
+  duelCanvas.addEventListener("pointermove", (e) => {
+    if (!duelCurrStroke) return;
+    const pt = getDuelPt(e);
+    const prev = duelCurrStroke.pts[duelCurrStroke.pts.length - 1];
+    const dx = pt.x - prev.x;
+    const dy = pt.y - prev.y;
+    if (dx * dx + dy * dy < MIN_DIST_SQ) return;
+    duelCurrStroke.pts.push(pt);
+    scheduleDuelRender();
+  });
+
+  const endDuelStroke = () => {
+    if (!duelCurrStroke) return;
+    finishLocalDuelStroke();
+  };
+  duelCanvas.addEventListener("pointerup", endDuelStroke);
+  duelCanvas.addEventListener("pointercancel", endDuelStroke);
+}
+
 /* ===================== RESIZE & FULLSCREEN OBSERVERS ===================== */
 if (typeof ResizeObserver !== "undefined") {
   const ro = new ResizeObserver(() => {
     resizeCanvas(false);
     resizeImpCanvas(false);
+    resizeDuelCanvas(false);
   });
   const boardWrap = document.getElementById("canvasWrap");
   if (boardWrap) ro.observe(boardWrap);
   const impWrap = impCanvas ? impCanvas.parentElement : null;
   if (impWrap) ro.observe(impWrap);
+  const duelWrap = duelCanvas ? duelCanvas.parentElement : null;
+  if (duelWrap) ro.observe(duelWrap);
 }
 
 window.addEventListener("resize", () => {
   resizeCanvas(false);
   resizeImpCanvas(false);
+  resizeDuelCanvas(false);
 });
 window.addEventListener("orientationchange", () => {
   setTimeout(() => {
     resizeCanvas(true);
     resizeImpCanvas(true);
+    resizeDuelCanvas(true);
   }, 180);
 });
 document.addEventListener("fullscreenchange", () => {
@@ -830,5 +1074,6 @@ document.addEventListener("fullscreenchange", () => {
   setTimeout(() => {
     resizeCanvas(true);
     resizeImpCanvas(true);
+    resizeDuelCanvas(true);
   }, 90);
 });

@@ -5,7 +5,7 @@ const MAX_DRAW_HISTORY = 500;
 const MAX_IMP_HISTORY = 200;
 const MAX_MESSAGE_BYTES = 256 * 1024;
 const IDLE_CLEANUP_MS = 5 * 60 * 1000;
-const MIN_APP_VERSION = "1.3.3";
+const MIN_APP_VERSION = "1.4.0";
 
 function compareSemver(a, b) {
   const sA = String(a || "").replace(/^v/i, "").trim();

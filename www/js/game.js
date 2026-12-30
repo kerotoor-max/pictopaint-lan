@@ -1,4 +1,4 @@
-/* ===================== DRAWDLE v1.2.0 GAME ENGINE (5 MODES, LOCAL BUILDER, SECRETS, SUMMARY & TV) ===================== */
+/* ===================== DRAWDLE v1.4.0 GAME ENGINE (6 MODES, LOCAL BUILDER, SECRETS, SUMMARY & TV) ===================== */
 
 const LOCAL_PLAYERS_KEY = "drawdle_local_players";
 let setupMode = "local";
@@ -12,6 +12,13 @@ let lastRenderedEventId = 0;
 let lastTurnKey = "";
 let lastImpTurnKey = "";
 let imp = null;
+let duel = null;
+let duelArtMap = new Map();
+let duelTimerInt = null;
+let duelCollectTimer = null;
+let duelLocalSubmittedKey = "";
+let duelAiInFlight = false;
+let lastDuelRoundKey = "";
 let confettiRaf = null;
 let blindPeek = false;
 let hostBoardWord = "";
@@ -25,7 +32,7 @@ let holdWordFlashTimer = null;
 let winAwards = null;
 let aiAwardsInFlight = false;
 
-/* ===================== LOCAL PLAYER BUILDER (ZERO COMMAS, ALL 5 MODES) ===================== */
+/* ===================== LOCAL PLAYER BUILDER (ZERO COMMAS, ALL 6 MODES) ===================== */
 function loadLocalPlayers() {
   const saved = safeReadJson(localStorage, LOCAL_PLAYERS_KEY, null);
   if (Array.isArray(saved) && saved.length > 0) {
@@ -59,8 +66,9 @@ function addLocalPlayer() {
     return;
   }
   const isImp = selectedGameMode === "impostor";
-  const isInd = !isImp && (document.getElementById("cfgPlayFormat")?.value === "individual");
-  const maxAllowed = (isImp || isInd) ? 8 : 16;
+  const isDuel = selectedGameMode === "duel";
+  const isInd = !isImp && !isDuel && (document.getElementById("cfgPlayFormat")?.value === "individual");
+  const maxAllowed = (isImp || isDuel || isInd) ? 8 : 16;
   if (localPlayers.length >= maxAllowed) {
     toast(`Máximo ${maxAllowed} jugadores en este modo`, "warn");
     return;
@@ -134,8 +142,9 @@ function renderLocalPlayerBuilder() {
   }
   box.style.display = "flex";
   const isImp = selectedGameMode === "impostor";
-  const isInd = !isImp && (document.getElementById("cfgPlayFormat")?.value === "individual");
-  const isFreeForAll = isImp || isInd;
+  const isDuel = selectedGameMode === "duel";
+  const isInd = !isImp && !isDuel && (document.getElementById("cfgPlayFormat")?.value === "individual");
+  const isFreeForAll = isImp || isDuel || isInd;
   const tc = parseInt(document.getElementById("cfgTeams")?.value || "2", 10) || 2;
 
   if (countBadge) countBadge.textContent = `${localPlayers.length} ${localPlayers.length === 1 ? "jugador" : "jugadores"}`;
@@ -143,11 +152,13 @@ function renderLocalPlayerBuilder() {
   if (hintEl) {
     hintEl.textContent = isImp
       ? "Añade de 3 a 8 jugadores para pasar el teléfono y descubrir al impostor."
-      : (isInd
-          ? "Agrega de 2 a 8 jugadores. Cada uno juega por su cuenta y suma al adivinar y al dibujar."
-          : (selectedGameMode === "relay"
-              ? "Agrega los jugadores de cada equipo. Cada 10s sonará el relevo para pasar el teléfono."
-              : "Agrega jugadores y elige su equipo para rotar dibujantes automáticamente."));
+      : (isDuel
+          ? "Añade de 2 a 8 jugadores (ideal 1v1). En un solo teléfono cada uno dibuja la misma palabra en secreto y luego se comparan lado a lado."
+          : (isInd
+              ? "Agrega de 2 a 8 jugadores. Cada uno juega por su cuenta y suma al adivinar y al dibujar."
+              : (selectedGameMode === "relay"
+                  ? "Agrega los jugadores de cada equipo. Cada 10s sonará el relevo para pasar el teléfono."
+                  : "Agrega jugadores y elige su equipo para rotar dibujantes automáticamente.")));
   }
 
   if (localPlayers.length === 0) {
@@ -254,9 +265,13 @@ function selectGameMode(mode, el) {
   selectedGameMode = mode;
   document.querySelectorAll(".mode-opt").forEach((m) => m.classList.remove("selected"));
   if (el) el.classList.add("selected");
-  document.getElementById("classicSetupBox").style.display = mode === "impostor" ? "none" : "flex";
+  document.getElementById("classicSetupBox").style.display = (mode === "impostor" || mode === "duel") ? "none" : "flex";
+  const duelBox = document.getElementById("duelSetupBox");
+  if (duelBox) duelBox.style.display = mode === "duel" ? "flex" : "none";
   const lanImpNote = document.getElementById("lanImpostorNote");
   if (lanImpNote) lanImpNote.style.display = setupMode === "lan" && mode === "impostor" ? "block" : "none";
+  const lanDuelNote = document.getElementById("lanDuelNote");
+  if (lanDuelNote) lanDuelNote.style.display = setupMode === "lan" && mode === "duel" ? "block" : "none";
   playTapCue();
   syncPlayFormatUI();
 }
@@ -317,8 +332,14 @@ function openSetup(mode) {
       fmtEl.value = selectedGameMode === "relay" ? "teams" : lobbyFormat;
     }
   }
+  const classicBox = document.getElementById("classicSetupBox");
+  if (classicBox) classicBox.style.display = (selectedGameMode === "impostor" || selectedGameMode === "duel") ? "none" : "flex";
+  const duelBox = document.getElementById("duelSetupBox");
+  if (duelBox) duelBox.style.display = selectedGameMode === "duel" ? "flex" : "none";
   const lanImpNote = document.getElementById("lanImpostorNote");
   if (lanImpNote) lanImpNote.style.display = mode === "lan" && selectedGameMode === "impostor" ? "block" : "none";
+  const lanDuelNote = document.getElementById("lanDuelNote");
+  if (lanDuelNote) lanDuelNote.style.display = mode === "lan" && selectedGameMode === "duel" ? "block" : "none";
   syncPlayFormatUI();
   renderPackToggles();
   showScreen("scrSetup");
@@ -378,10 +399,13 @@ function startSelectedGame() {
   myLanSecret = null;
   lastAutoFsKey = "";
   lastAnnouncedBoardSecret = "";
+  resetDuelLocalState();
+  duel = null;
   if (typeof closeWhoGuessedModal === "function") closeWhoGuessedModal();
   clearGuessChat();
 
   if (selectedGameMode === "impostor") startImpostorGame();
+  else if (selectedGameMode === "duel") startDuelGame();
   else startBoardGame();
 }
 
@@ -390,6 +414,10 @@ function stopAllGameTimers() {
   timerInt = null;
   clearTimeout(summaryTimer);
   summaryTimer = null;
+  clearInterval(duelTimerInt);
+  duelTimerInt = null;
+  clearTimeout(duelCollectTimer);
+  duelCollectTimer = null;
 }
 
 /* ===================== WORD HINT HELPERS (CATEGORY + LETTER COUNT, ZERO LEAK) ===================== */
@@ -586,6 +614,14 @@ function handleClientAction(msg) {
     handleImpVoteHost(clientId, p.targetId);
     return;
   }
+  if (action === "duel_submit" && duel && duel.phase === "draw") {
+    handleDuelSubmitHost(clientId, p);
+    return;
+  }
+  if (action === "duel_vote" && duel && duel.phase === "reveal" && duel.effectiveJudge === "vote" && !duel.roundResolved) {
+    handleDuelVoteHost(clientId, p.targetId);
+    return;
+  }
 
   if (!game) return;
   const drawer = getCurrentDrawer();
@@ -655,6 +691,9 @@ function onMatchPlayerPresenceChanged() {
   } else if (imp && document.getElementById("scrImpostor").classList.contains("active")) {
     renderImpostor();
     syncImpostorState();
+  } else if (duel && document.getElementById("scrDuel")?.classList.contains("active")) {
+    renderDuel();
+    syncDuelState();
   }
 }
 
@@ -879,6 +918,8 @@ function applyRemoteGameState(nextGame) {
     stopConfetti();
     forceFinishActiveStroke();
     imp = null;
+    duel = null;
+    resetDuelLocalState();
     if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
     clearCanvas(false);
     clearGuessChat();
@@ -985,6 +1026,18 @@ function triggerStageShake() {
 }
 
 function applyRemoteTick(msg) {
+  if (typeof msg.duelTimeLeft === "number" && duel && duel.phase === "draw") {
+    duel.timeLeft = Math.max(0, msg.duelTimeLeft);
+    if (duel.timeLeft <= 5 && duel.timeLeft > 0) playTickCue();
+    if (typeof updateDuelTimerBadge === "function") updateDuelTimerBadge();
+    if (msg.duelCollect) {
+      const amPlayer = Array.isArray(duel.players) && duel.players.some((p) => p.id === myClientId);
+      if (amPlayer && !isTvMode && !duel.submittedIds.includes(myClientId) && typeof submitMyDuelDrawing === "function") {
+        submitMyDuelDrawing(true);
+      }
+    }
+    return;
+  }
   if (!game || game.phase !== "draw") return;
   if (typeof msg.timeLeft === "number") {
     game.timeLeft = msg.timeLeft;
@@ -3075,6 +3128,8 @@ function returnHomeFromWin() {
   hideHoldWordPeek();
   game = null;
   imp = null;
+  duel = null;
+  resetDuelLocalState();
   winAwards = null;
   aiAwardsInFlight = false;
   myLanSecret = null;
@@ -3126,6 +3181,8 @@ function confirmExitImmediate() {
   stopConfetti();
   game = null;
   imp = null;
+  duel = null;
+  resetDuelLocalState();
   winAwards = null;
   aiAwardsInFlight = false;
   hostBoardWord = "";
@@ -3167,7 +3224,7 @@ function handleHardwareBack() {
   // 3. Screen-specific back navigation
   const active = document.querySelector(".screen.active");
   const id = active ? active.id : "scrHome";
-  if (id === "scrGame" || id === "scrImpostor") {
+  if (id === "scrGame" || id === "scrImpostor" || id === "scrDuel") {
     confirmExit();
   } else if (id === "scrWin") {
     returnHomeFromWin();
@@ -3213,6 +3270,8 @@ function startImpostorGame() {
   if (sumOv) sumOv.classList.remove("open");
   document.body.classList.remove("game-drawing");
   game = null; // Mode isolation!
+  duel = null;
+  resetDuelLocalState();
   clearCanvas(false);
 
   const impMode = (lanMode && isLanHost) ? "lan" : "local";
@@ -3299,6 +3358,8 @@ function applyRemoteImpostorState(nextImp) {
     if (sumOv) sumOv.classList.remove("open");
     document.body.classList.remove("game-drawing");
     game = null;
+    duel = null;
+    resetDuelLocalState();
     lastImpTurnKey = "";
     resetImpCanvasLocal();
     const impImgEl = document.getElementById("impFinalImg");
@@ -3594,6 +3655,904 @@ async function downloadImpDrawing() {
   a.href = cardDataUrl;
   a.download = filename;
   a.click();
+}
+
+/* ===================== DUELO DE DIBUJO SIMULTÁNEO (DUELO VS) ===================== */
+function duelArtKey(matchId, round, playerId) {
+  return `${matchId || "m"}:${round || 1}:${playerId || ""}`;
+}
+
+function sanitizeDuelImage(img) {
+  if (typeof img !== "string") return "";
+  if (img.length > 220000) return "";
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img)) return "";
+  return img;
+}
+
+function mergeDuelArtItem(item) {
+  if (!item || !item.playerId || !item.matchId || !item.round) return;
+  const img = sanitizeDuelImage(item.img);
+  const entry = {
+    matchId: String(item.matchId),
+    round: parseInt(item.round, 10) || 1,
+    playerId: String(item.playerId),
+    img,
+    strokeCount: Math.max(0, Math.min(500, parseInt(item.strokeCount, 10) || 0)),
+    colorCount: Math.max(0, Math.min(20, parseInt(item.colorCount, 10) || 0)),
+    submittedAt: Number(item.submittedAt) || Date.now()
+  };
+  duelArtMap.set(duelArtKey(entry.matchId, entry.round, entry.playerId), entry);
+  const scrDuel = document.getElementById("scrDuel");
+  if (
+    duel &&
+    duel.matchId === entry.matchId &&
+    duel.round === entry.round &&
+    duel.phase === "reveal" &&
+    scrDuel &&
+    scrDuel.classList.contains("active")
+  ) {
+    renderDuel();
+  }
+}
+
+function resetDuelLocalState() {
+  clearInterval(duelTimerInt);
+  duelTimerInt = null;
+  clearTimeout(duelCollectTimer);
+  duelCollectTimer = null;
+  duelArtMap.clear();
+  duelLocalSubmittedKey = "";
+  duelAiInFlight = false;
+  lastDuelRoundKey = "";
+  if (typeof resetDuelCanvasLocal === "function") resetDuelCanvasLocal();
+  if (typeof setDuelCanvasLocked === "function") setDuelCanvasLocked(false);
+}
+
+function broadcastDuelArtItem(entry) {
+  if (!lanMode || !isLanHost || !entry) return;
+  broadcastMuseumItem({ kind: "duel_entry", ...entry });
+}
+
+function broadcastDuelArtForCurrentRound() {
+  if (!lanMode || !isLanHost || !duel) return;
+  (duel.players || []).forEach((p) => {
+    const entry = duelArtMap.get(duelArtKey(duel.matchId, duel.round, p.id));
+    if (entry) broadcastDuelArtItem(entry);
+  });
+}
+
+function syncDuelState(opts = {}) {
+  if (!lanMode || !isLanHost || !duel) return;
+  broadcastState({ screen: "duel", duel, lobbyPlayers }, opts);
+}
+
+function startDuelGame() {
+  stopAllGameTimers();
+  stopConfetti();
+  forceFinishActiveStroke();
+  exitDrawFs();
+  closeWhoGuessedModal();
+  const sumOv = document.getElementById("turnSummaryOverlay");
+  if (sumOv) sumOv.classList.remove("open");
+  document.body.classList.remove("game-drawing");
+
+  game = null;
+  imp = null;
+  clearCanvas(false);
+  if (typeof resetImpCanvasLocal === "function") resetImpCanvasLocal();
+  resetDuelLocalState();
+
+  const duelMode = (lanMode && isLanHost) ? "lan" : "local";
+  setupMode = duelMode;
+  myLanSecret = null;
+
+  let rawPlayers = [];
+  if (duelMode === "lan") {
+    rawPlayers = lobbyPlayers.filter((p) => p.team !== -1).slice(0, 8);
+  } else {
+    rawPlayers = localPlayers.slice(0, 8);
+  }
+
+  if (rawPlayers.length < 2) {
+    toast("Se necesitan al menos 2 jugadores para Duelo VS", "warn");
+    return;
+  }
+
+  const players = rawPlayers.map((p, idx) => ({
+    id: p.id,
+    name: p.name,
+    color: IMPOSTOR_COLORS[idx % IMPOSTOR_COLORS.length],
+    score: 0,
+    online: p.online !== false
+  }));
+
+  const roundsRaw = parseInt(document.getElementById("cfgDuelRounds")?.value || "3", 10);
+  const totalRounds = [1, 3, 5].includes(roundsRaw) ? roundsRaw : 3;
+  const timeRaw = parseInt(document.getElementById("cfgDuelTime")?.value || "40", 10);
+  const drawTime = [30, 40, 50].includes(timeRaw) ? timeRaw : 40;
+  const judgeRaw = String(document.getElementById("cfgDuelJudge")?.value || "auto");
+  const judgeMode = ["auto", "ai", "vote"].includes(judgeRaw) ? judgeRaw : "auto";
+
+  duel = {
+    matchId: "duel_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+    mode: duelMode,
+    players,
+    totalRounds,
+    drawTime,
+    judgeMode,
+    round: 1,
+    phase: "draw",
+    word: "",
+    cat: "",
+    timeLeft: drawTime,
+    localTurnIdx: 0,
+    submittedIds: [],
+    effectiveJudge: "vote",
+    votes: {},
+    aiStatus: "idle",
+    aiSummary: "",
+    aiModel: "",
+    aiScores: {},
+    aiError: "",
+    roundWinnerIds: [],
+    roundResolved: false
+  };
+
+  showScreen("scrDuel");
+  startDuelRoundHost();
+}
+
+function startDuelRoundHost() {
+  if (!duel) return;
+  clearInterval(duelTimerInt);
+  duelTimerInt = null;
+  clearTimeout(duelCollectTimer);
+  duelCollectTimer = null;
+  duelAiInFlight = false;
+  duelLocalSubmittedKey = "";
+  if (typeof resetDuelCanvasLocal === "function") resetDuelCanvasLocal();
+  if (typeof setDuelCanvasLocked === "function") setDuelCanvasLocked(false);
+
+  const wordObj = pickWord();
+  duel.word = wordObj.word;
+  duel.cat = wordObj.cat;
+  duel.timeLeft = duel.drawTime;
+  duel.localTurnIdx = 0;
+  duel.submittedIds = [];
+  duel.votes = {};
+  duel.aiStatus = "idle";
+  duel.aiSummary = "";
+  duel.aiModel = "";
+  duel.aiScores = {};
+  duel.aiError = "";
+  duel.roundWinnerIds = [];
+  duel.roundResolved = false;
+
+  if (duel.mode === "local") {
+    duel.phase = "handoff";
+    renderDuel();
+  } else {
+    duel.phase = "draw";
+    renderDuel();
+    requestAnimationFrame(() => {
+      if (typeof resizeDuelCanvas === "function") resizeDuelCanvas(true);
+    });
+    syncDuelState({ clearDrawHistory: true, clearImpHistory: true, clearSecrets: true });
+    startDuelTimerHost();
+    playTurnCue();
+  }
+}
+
+function beginLocalDuelPlayerDraw() {
+  if (!duel || duel.mode !== "local" || duel.phase !== "handoff") return;
+  if (typeof resetDuelCanvasLocal === "function") resetDuelCanvasLocal();
+  if (typeof setDuelCanvasLocked === "function") setDuelCanvasLocked(false);
+  duel.phase = "draw";
+  duel.timeLeft = duel.drawTime;
+  duelLocalSubmittedKey = "";
+  renderDuel();
+  requestAnimationFrame(() => {
+    if (typeof resizeDuelCanvas === "function") resizeDuelCanvas(true);
+  });
+  startDuelTimerHost();
+  playTurnCue();
+}
+
+function updateDuelTimerBadge() {
+  const el = document.getElementById("duelTimerBadge");
+  if (!el || !duel) return;
+  const t = Math.max(0, Number(duel.timeLeft) || 0);
+  el.textContent = `${t}s`;
+  el.className = t <= 10 ? "badge err" : "badge warn";
+}
+
+function startDuelTimerHost() {
+  clearInterval(duelTimerInt);
+  duelTimerInt = null;
+  clearTimeout(duelCollectTimer);
+  duelCollectTimer = null;
+  if (!duel || duel.phase !== "draw") return;
+  updateDuelTimerBadge();
+
+  duelTimerInt = setInterval(() => {
+    if (!duel || duel.phase !== "draw") {
+      clearInterval(duelTimerInt);
+      duelTimerInt = null;
+      return;
+    }
+    duel.timeLeft = Math.max(0, (Number(duel.timeLeft) || 0) - 1);
+    updateDuelTimerBadge();
+    if (duel.timeLeft <= 5 && duel.timeLeft > 0) playTickCue();
+
+    if (duel.mode === "lan") {
+      broadcastTick({ duelTimeLeft: duel.timeLeft });
+    }
+
+    if (duel.timeLeft <= 0) {
+      clearInterval(duelTimerInt);
+      duelTimerInt = null;
+      if (duel.mode === "local") {
+        submitMyDuelDrawing(true);
+      } else {
+        const hostIsPlayer = duel.players.some((p) => p.id === myClientId);
+        if (hostIsPlayer && !isTvMode && !duel.submittedIds.includes(myClientId)) {
+          submitMyDuelDrawing(true);
+        }
+        if (!duel || duel.phase !== "draw") return;
+        broadcastTick({ duelTimeLeft: 0, duelCollect: true });
+        duelCollectTimer = setTimeout(() => {
+          duelCollectTimer = null;
+          if (duel && duel.phase === "draw") enterDuelRevealHost();
+        }, 2200);
+      }
+    }
+  }, 1000);
+}
+
+function submitMyDuelDrawing(isAuto = false) {
+  if (!duel || duel.phase !== "draw") return;
+  const key = duel.mode === "local"
+    ? `${duel.matchId}:${duel.round}:${duel.localTurnIdx}`
+    : `${duel.matchId}:${duel.round}`;
+  if (duelLocalSubmittedKey === key) return;
+
+  if (duel.mode === "lan") {
+    if (isTvMode) return;
+    if (!duel.players.some((p) => p.id === myClientId)) return;
+    if (duel.submittedIds.includes(myClientId)) return;
+  }
+
+  duelLocalSubmittedKey = key;
+  if (typeof setDuelCanvasLocked === "function") setDuelCanvasLocked(true);
+  const exp = typeof exportDuelCanvasDataUrl === "function"
+    ? exportDuelCanvasDataUrl(480, 360)
+    : { img: "", strokeCount: 0, colorCount: 0 };
+
+  const payload = {
+    matchId: duel.matchId,
+    round: duel.round,
+    img: exp.img,
+    strokeCount: exp.strokeCount,
+    colorCount: exp.colorCount
+  };
+
+  if (duel.mode === "local") {
+    clearInterval(duelTimerInt);
+    duelTimerInt = null;
+    const p = duel.players[duel.localTurnIdx];
+    if (p) {
+      const entry = {
+        matchId: duel.matchId,
+        round: duel.round,
+        playerId: p.id,
+        img: sanitizeDuelImage(payload.img),
+        strokeCount: payload.strokeCount,
+        colorCount: payload.colorCount,
+        submittedAt: Date.now()
+      };
+      duelArtMap.set(duelArtKey(entry.matchId, entry.round, entry.playerId), entry);
+      if (!duel.submittedIds.includes(p.id)) duel.submittedIds.push(p.id);
+    }
+    if (!isAuto) beep(680, 0.08);
+    duel.localTurnIdx++;
+    if (duel.localTurnIdx < duel.players.length) {
+      duel.phase = "handoff";
+      duel.timeLeft = duel.drawTime;
+      if (typeof resetDuelCanvasLocal === "function") resetDuelCanvasLocal();
+      if (typeof setDuelCanvasLocked === "function") setDuelCanvasLocked(false);
+      renderDuel();
+    } else {
+      enterDuelRevealHost();
+    }
+    return;
+  }
+
+  if (lanMode && !isLanHost) {
+    sendAction("duel_submit", payload);
+    if (!duel.submittedIds.includes(myClientId)) duel.submittedIds.push(myClientId);
+    renderDuel();
+    if (!isAuto) beep(680, 0.08);
+    return;
+  }
+
+  handleDuelSubmitHost(myClientId, payload);
+}
+
+function handleDuelSubmitHost(clientId, payload) {
+  if (!duel || duel.phase !== "draw") return;
+  const p = payload || {};
+  if (p.matchId && p.matchId !== duel.matchId) return;
+  if (p.round && parseInt(p.round, 10) !== duel.round) return;
+  if (!duel.players.some((pl) => pl.id === clientId)) return;
+  if (duel.submittedIds.includes(clientId)) return;
+
+  const entry = {
+    matchId: duel.matchId,
+    round: duel.round,
+    playerId: clientId,
+    img: sanitizeDuelImage(p.img),
+    strokeCount: Math.max(0, Math.min(500, parseInt(p.strokeCount, 10) || 0)),
+    colorCount: Math.max(0, Math.min(20, parseInt(p.colorCount, 10) || 0)),
+    submittedAt: Date.now()
+  };
+  // Keep private in host map while drawing; broadcast only on reveal.
+  duelArtMap.set(duelArtKey(entry.matchId, entry.round, entry.playerId), entry);
+  duel.submittedIds.push(clientId);
+  beep(660, 0.06);
+
+  const onlinePlayers = duel.players.filter((pl) => pl.online !== false);
+  const allSubmitted =
+    duel.submittedIds.length >= duel.players.length ||
+    (onlinePlayers.length > 0 && onlinePlayers.every((pl) => duel.submittedIds.includes(pl.id)));
+
+  if (allSubmitted) {
+    enterDuelRevealHost();
+  } else {
+    renderDuel();
+    syncDuelState();
+  }
+}
+
+function enterDuelRevealHost() {
+  if (!duel || duel.phase === "reveal") return;
+  clearInterval(duelTimerInt);
+  duelTimerInt = null;
+  clearTimeout(duelCollectTimer);
+  duelCollectTimer = null;
+
+  const elapsedSec = Math.max(1, (Number(duel.drawTime) || 40) - (Number(duel.timeLeft) || 0));
+  duel.phase = "reveal";
+  duel.timeLeft = 0;
+
+  duel.players.forEach((p) => {
+    const art = duelArtMap.get(duelArtKey(duel.matchId, duel.round, p.id));
+    if (art && art.img) {
+      const mItem = {
+        id: `m_duel_${duel.matchId}_r${duel.round}_${p.id}`,
+        word: duel.word,
+        author: p.name,
+        teamColor: p.color,
+        guessed: true,
+        img: art.img,
+        elapsedSec,
+        strokeCount: art.strokeCount,
+        colorCount: Math.max(1, art.colorCount || 1),
+        cat: duel.cat,
+        sabotaged: false,
+        guesser: "Duelo VS"
+      };
+      if (!museumGallery.some((x) => x.id === mItem.id)) {
+        museumGallery.push(mItem);
+        if (museumGallery.length > 12) museumGallery.shift();
+        broadcastMuseumItem(mItem);
+      }
+    }
+  });
+
+  const hasKey = typeof hasConfiguredGeminiKey === "function" && hasConfiguredGeminiKey();
+  if (duel.judgeMode === "vote") {
+    duel.effectiveJudge = "vote";
+  } else if (hasKey) {
+    duel.effectiveJudge = "ai";
+  } else {
+    duel.effectiveJudge = "vote";
+    if (duel.judgeMode === "ai") {
+      toast("Sin clave Gemini conectada: se activó votación offline", "warn");
+    }
+  }
+  duel.aiStatus = duel.effectiveJudge === "ai" ? "loading" : "idle";
+
+  renderDuel();
+  syncDuelState();
+  broadcastDuelArtForCurrentRound();
+  playTurnCue();
+
+  if (duel.effectiveJudge === "ai") {
+    runDuelAiJudgeHost(false);
+  }
+}
+
+async function runDuelAiJudgeHost(manual = false) {
+  if (lanMode && !isLanHost) return;
+  if (!duel || duel.phase !== "reveal" || duelAiInFlight || duel.roundResolved) return;
+
+  const hasKey = typeof hasConfiguredGeminiKey === "function" && hasConfiguredGeminiKey();
+  if (!hasKey) {
+    if (manual) {
+      if (typeof openAiGuideFromGuard === "function") {
+        openAiGuideFromGuard();
+      } else {
+        const guard = document.getElementById("aiGuardModal");
+        if (guard) guard.classList.add("open");
+      }
+      return;
+    }
+    duel.effectiveJudge = "vote";
+    duel.aiStatus = "idle";
+    renderDuel();
+    syncDuelState();
+    return;
+  }
+
+  duelAiInFlight = true;
+  duel.effectiveJudge = "ai";
+  duel.aiStatus = "loading";
+  duel.aiError = "";
+  renderDuel();
+  syncDuelState();
+
+  const matchId = duel.matchId;
+  const round = duel.round;
+  const entries = duel.players.map((p) => {
+    const art = duelArtMap.get(duelArtKey(matchId, round, p.id)) || {};
+    return {
+      id: p.id,
+      name: p.name,
+      img: art.img || "",
+      strokeCount: Number(art.strokeCount) || 0,
+      colorCount: Number(art.colorCount) || 0
+    };
+  });
+
+  try {
+    const res = await judgeDuelRoundWithAi(duel.word, duel.cat, entries);
+    if (!duel || duel.matchId !== matchId || duel.round !== round || duel.phase !== "reveal") return;
+
+    duel.aiSummary = res.summary || "¡Gran duelo sobre la pizarra!";
+    duel.aiModel = res.model || "";
+    duel.aiScores = res.scoresById || {};
+    duel.aiStatus = "done";
+
+    let maxScore = -1;
+    duel.players.forEach((p) => {
+      const sc = Number(duel.aiScores[p.id]?.score) || 1;
+      if (sc > maxScore) maxScore = sc;
+    });
+    const winners = duel.players.filter((p) => (Number(duel.aiScores[p.id]?.score) || 1) === maxScore);
+    duel.roundWinnerIds = winners.map((p) => p.id);
+    duel.players.forEach((p) => {
+      const sc = Number(duel.aiScores[p.id]?.score) || 1;
+      const bonus = duel.roundWinnerIds.includes(p.id) ? 2 : 0;
+      p.score = (Number(p.score) || 0) + sc + bonus;
+    });
+    duel.roundResolved = true;
+    playWinFanfare();
+    vibrate(35);
+  } catch (err) {
+    if (!duel || duel.matchId !== matchId || duel.round !== round || duel.phase !== "reveal") return;
+    duel.effectiveJudge = "vote";
+    duel.aiStatus = "error";
+    duel.aiError = (err && err.message) || "No se pudo consultar al Jurado IA";
+    toast("Error en Jurado IA: cambia a votación o reintenta", "warn");
+  } finally {
+    duelAiInFlight = false;
+    if (duel && duel.matchId === matchId && duel.round === round) {
+      renderDuel();
+      syncDuelState();
+    }
+  }
+}
+
+function castDuelVote(targetPlayerId) {
+  if (!duel || duel.phase !== "reveal" || duel.effectiveJudge !== "vote" || duel.roundResolved) return;
+  if (!targetPlayerId) return;
+  if (lanMode && !isLanHost) {
+    sendAction("duel_vote", { targetId: targetPlayerId });
+    return;
+  }
+  handleDuelVoteHost(myClientId, targetPlayerId);
+}
+
+function handleDuelVoteHost(voterId, targetId) {
+  if (!duel || duel.phase !== "reveal" || duel.effectiveJudge !== "vote" || duel.roundResolved) return;
+  if (!duel.players.some((p) => p.id === targetId)) return;
+  if (voterId === targetId) return;
+
+  duel.votes[voterId] = targetId;
+  playTapCue();
+
+  const eligible = duel.players.filter((p) => p.online !== false);
+  if (duel.players.length >= 3 && eligible.length > 0 && eligible.every((p) => duel.votes[p.id])) {
+    finalizeDuelVoteHost();
+  } else {
+    renderDuel();
+    syncDuelState();
+  }
+}
+
+function finalizeDuelVoteHost() {
+  if ((lanMode && !isLanHost) || !duel || duel.phase !== "reveal" || duel.roundResolved) return;
+  const counts = {};
+  let totalVotes = 0;
+  Object.values(duel.votes || {}).forEach((tid) => {
+    if (duel.players.some((p) => p.id === tid)) {
+      counts[tid] = (counts[tid] || 0) + 1;
+      totalVotes++;
+    }
+  });
+
+  if (totalVotes > 0) {
+    let maxVotes = 0;
+    duel.players.forEach((p) => {
+      const c = counts[p.id] || 0;
+      if (c > maxVotes) maxVotes = c;
+    });
+    const winners = duel.players.filter((p) => (counts[p.id] || 0) === maxVotes);
+    duel.roundWinnerIds = winners.map((p) => p.id);
+    duel.players.forEach((p) => {
+      const c = counts[p.id] || 0;
+      const bonus = duel.roundWinnerIds.includes(p.id) ? 3 : 0;
+      p.score = (Number(p.score) || 0) + c * 2 + bonus;
+    });
+  } else {
+    duel.roundWinnerIds = [];
+    duel.players.forEach((p) => {
+      p.score = (Number(p.score) || 0) + 1;
+    });
+  }
+
+  duel.roundResolved = true;
+  playWinFanfare();
+  renderDuel();
+  syncDuelState();
+}
+
+function resolveDuelManual1v1(winnerId) {
+  if ((lanMode && !isLanHost) || !duel || duel.phase !== "reveal" || duel.roundResolved) return;
+  const target = winnerId && winnerId !== "tie" ? duel.players.find((p) => p.id === winnerId) : null;
+  if (!target) {
+    duel.roundWinnerIds = [];
+    duel.players.forEach((p) => {
+      p.score = (Number(p.score) || 0) + 1;
+    });
+  } else {
+    duel.roundWinnerIds = [target.id];
+    target.score = (Number(target.score) || 0) + 3;
+  }
+  duel.roundResolved = true;
+  playWinFanfare();
+  renderDuel();
+  syncDuelState();
+}
+
+function nextDuelRound() {
+  if ((lanMode && !isLanHost) || !duel || duel.phase !== "reveal") return;
+  if (duel.round < duel.totalRounds) {
+    duel.round++;
+    startDuelRoundHost();
+  } else {
+    finishDuelMatchHost();
+  }
+}
+
+function finishDuelMatchHost() {
+  if (!duel) return;
+  stopAllGameTimers();
+  const sorted = [...duel.players].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+  const topScore = Number(sorted[0]?.score) || 0;
+  const tops = sorted.filter((p) => (Number(p.score) || 0) === topScore);
+  const title = tops.length > 1
+    ? `¡Empate: ${tops.map((p) => p.name).join(" y ")}!`
+    : `¡${tops[0].name} gana el Duelo!`;
+  const stats = sorted.map((p) => `${p.name}: ${Number(p.score) || 0} pts`).join(" · ")
+    + ` · ${museumGallery.length} ${museumGallery.length === 1 ? "obra" : "obras"}`;
+
+  lastWinPayload = { title, stats };
+  winAwards = buildOfflineAwards(museumGallery);
+  aiAwardsInFlight = false;
+  duel = null;
+  resetDuelLocalState();
+
+  if (lanMode && isLanHost) {
+    broadcastState({
+      screen: "win",
+      win: lastWinPayload,
+      lobbyPlayers,
+      museumGallery,
+      winAwards
+    }, { clearSecrets: true });
+  }
+  showWinScreen(title, stats);
+  if (museumGallery.length > 0 && typeof hasConfiguredGeminiKey === "function" && hasConfiguredGeminiKey()) {
+    triggerAiMatchAwards(false);
+  }
+}
+
+function applyRemoteDuelState(nextDuel) {
+  if (!nextDuel) return;
+  const prevMatchId = duel ? duel.matchId : null;
+  const isNewMatch = !duel || (nextDuel.matchId && nextDuel.matchId !== prevMatchId);
+  const prevKey = lastDuelRoundKey;
+  const nextKey = `${nextDuel.matchId}:${nextDuel.round}`;
+  const isNewRound = prevKey !== nextKey;
+
+  if (isNewMatch) {
+    game = null;
+    imp = null;
+    stopConfetti();
+    exitDrawFs();
+    closeWhoGuessedModal();
+    document.body.classList.remove("game-drawing");
+    duelArtMap.clear();
+  }
+  if (isNewRound) {
+    lastDuelRoundKey = nextKey;
+    duelLocalSubmittedKey = "";
+    if (typeof resetDuelCanvasLocal === "function") resetDuelCanvasLocal();
+    if (typeof setDuelCanvasLocked === "function") setDuelCanvasLocked(false);
+  }
+
+  duel = nextDuel;
+  const scrDuel = document.getElementById("scrDuel");
+  if (scrDuel && !scrDuel.classList.contains("active")) {
+    showScreen("scrDuel");
+  }
+  renderDuel();
+
+  if (isNewRound && duel.phase === "draw" && !isTvMode) {
+    requestAnimationFrame(() => {
+      if (typeof resizeDuelCanvas === "function") resizeDuelCanvas(true);
+    });
+    playTurnCue();
+    vibrate(40);
+  }
+}
+
+function renderDuel() {
+  if (!duel) return;
+  const roundBadge = document.getElementById("duelRoundBadge");
+  if (roundBadge) roundBadge.textContent = `Ronda ${duel.round}/${duel.totalRounds}`;
+  updateDuelTimerBadge();
+
+  const scoreStrip = document.getElementById("duelScoreStrip");
+  if (scoreStrip) {
+    scoreStrip.innerHTML = duel.players.map((p) => {
+      const offCls = p.online === false ? " is-offline" : "";
+      const isWin = duel.phase === "reveal" && duel.roundResolved && (duel.roundWinnerIds || []).includes(p.id);
+      return `<div class="score-chip${offCls}" style="border-color:${escapeHtml(p.color)}">
+        <span class="score-dot" style="background:${escapeHtml(p.color)}"></span>
+        <span>${escapeHtml(p.name)}</span>
+        <strong>${Number(p.score) || 0} pts${isWin ? " 🏆" : ""}</strong>
+      </div>`;
+    }).join("");
+  }
+
+  const handoffCard = document.getElementById("duelHandoffCard");
+  const drawCard = document.getElementById("duelDrawCard");
+  const revealCard = document.getElementById("duelRevealCard");
+  if (handoffCard) handoffCard.style.display = duel.phase === "handoff" ? "flex" : "none";
+  if (drawCard) drawCard.style.display = duel.phase === "draw" ? "flex" : "none";
+  if (revealCard) revealCard.style.display = duel.phase === "reveal" ? "flex" : "none";
+
+  const isAuthority = !lanMode || isLanHost;
+
+  if (duel.phase === "handoff") {
+    const p = duel.players[duel.localTurnIdx] || duel.players[0];
+    const hCat = document.getElementById("duelHandoffCat");
+    const hTitle = document.getElementById("duelHandoffTitle");
+    if (hCat) hCat.textContent = duel.cat || "Categoría";
+    if (hTitle) hTitle.textContent = `Turno de ${p ? p.name : "Jugador"}`;
+    return;
+  }
+
+  if (duel.phase === "draw") {
+    const catEl = document.getElementById("duelCatBadge");
+    const wordEl = document.getElementById("duelWordText");
+    const subBadge = document.getElementById("duelSubmittedBadge");
+    const canvasWrap = document.getElementById("duelCanvasWrap");
+    const dock = document.getElementById("duelDrawDock");
+    const waitBox = document.getElementById("duelWaitBox");
+    const waitTitle = document.getElementById("duelWaitTitle");
+    const waitDesc = document.getElementById("duelWaitDesc");
+    const chipsEl = document.getElementById("duelProgressChips");
+
+    const submittedSet = new Set(duel.submittedIds || []);
+    if (catEl) catEl.textContent = duel.cat || "Categoría";
+    if (wordEl) wordEl.textContent = duel.word || "---";
+    if (subBadge) subBadge.textContent = `${submittedSet.size}/${duel.players.length} listos`;
+
+    const isLocalMode = duel.mode === "local";
+    const amPlayer = isLocalMode || (!isTvMode && duel.players.some((p) => p.id === myClientId));
+    const localKey = `${duel.matchId}:${duel.round}`;
+    const alreadySubmitted = !isLocalMode && (submittedSet.has(myClientId) || duelLocalSubmittedKey === localKey);
+    const showCanvas = isLocalMode || (amPlayer && !alreadySubmitted);
+
+    if (canvasWrap) canvasWrap.style.display = showCanvas ? "block" : "none";
+    if (dock) dock.style.display = showCanvas ? "flex" : "none";
+    if (waitBox) waitBox.style.display = showCanvas ? "none" : "flex";
+    if (typeof setDuelCanvasLocked === "function") setDuelCanvasLocked(!showCanvas);
+
+    if (showCanvas) {
+      requestAnimationFrame(() => {
+        if (typeof resizeDuelCanvas === "function") resizeDuelCanvas(false);
+      });
+    } else {
+      if (waitTitle) waitTitle.textContent = isTvMode ? "Espectador · Modo TV" : "¡Dibujo enviado!";
+      if (waitDesc) {
+        waitDesc.textContent = isTvMode
+          ? "Los jugadores están dibujando en secreto..."
+          : `Esperando a los demás (${submittedSet.size}/${duel.players.length} listos)...`;
+      }
+      if (chipsEl) {
+        chipsEl.innerHTML = duel.players.map((p) => {
+          const done = submittedSet.has(p.id);
+          return `<span class="duel-chip ${done ? "is-done" : ""}">${done ? "✓ " : "⏳ "}${escapeHtml(p.name)}</span>`;
+        }).join("");
+      }
+    }
+    return;
+  }
+
+  // Reveal / Judge / Result phase
+  const revWord = document.getElementById("duelRevealWord");
+  const modeBadge = document.getElementById("duelJudgeModeBadge");
+  const banner = document.getElementById("duelJudgeBanner");
+  const grid = document.getElementById("duelGalleryGrid");
+  const manualBox = document.getElementById("duelManualWinnerBox");
+  const manualBtns = document.getElementById("duelManualWinnerBtns");
+  const hostActions = document.getElementById("duelRevealHostActions");
+  const btnRunAi = document.getElementById("btnDuelRunAi");
+  const btnFinishVote = document.getElementById("btnDuelFinishVote");
+  const btnNextRound = document.getElementById("btnDuelNextRound");
+  const waitNote = document.getElementById("duelRevealWaitNote");
+
+  if (revWord) revWord.textContent = `${duel.cat || ""} · ${duel.word || "---"}`;
+
+  if (modeBadge) {
+    if (duel.effectiveJudge === "ai") {
+      modeBadge.textContent = "✨ Jurado IA";
+      modeBadge.className = "badge purp";
+    } else if (duel.mode === "local" || duel.players.length === 2) {
+      modeBadge.textContent = "⚔️ Duelo 1v1";
+      modeBadge.className = "badge cyan";
+    } else {
+      modeBadge.textContent = "🗳️ Votación";
+      modeBadge.className = "badge warn";
+    }
+  }
+
+  if (banner) {
+    let text = "Comparando dibujos...";
+    let cls = "duel-judge-banner";
+    if (duel.aiStatus === "loading") {
+      text = "✨ Gemini Vision IA está analizando los dibujos...";
+      cls += " tone-purp";
+    } else if (duel.roundResolved && duel.effectiveJudge === "ai") {
+      text = duel.aiSummary || "¡Veredicto listo!";
+      cls += " tone-ok";
+    } else if (duel.roundResolved) {
+      const winners = duel.players.filter((p) => (duel.roundWinnerIds || []).includes(p.id));
+      text = winners.length > 1
+        ? `🤝 Empate: ${winners.map((p) => p.name).join(" y ")}`
+        : (winners.length === 1 ? `🏆 ¡Ganó ${winners[0].name}!` : "🤝 ¡Empate en la ronda!");
+      cls += " tone-ok";
+    } else if (duel.aiStatus === "error") {
+      text = `⚠️ ${duel.aiError || "Error en Jurado IA"}. Puedes votar o elegir ganador.`;
+      cls += " tone-warn";
+    } else if (duel.players.length >= 3 && duel.mode === "lan") {
+      const voteCount = Object.keys(duel.votes || {}).length;
+      text = `🗳️ Vota por tu dibujo favorito (${voteCount} votos registrados)`;
+      cls += " tone-warn";
+    } else {
+      text = "⚔️ ¡Comparen sus trazos lado a lado!";
+    }
+    banner.textContent = text;
+    banner.className = cls;
+  }
+
+  const voteCounts = {};
+  Object.values(duel.votes || {}).forEach((tid) => {
+    voteCounts[tid] = (voteCounts[tid] || 0) + 1;
+  });
+
+  if (grid) {
+    grid.className = duel.players.length >= 3 ? "duel-gallery-grid has-many" : "duel-gallery-grid";
+    grid.innerHTML = duel.players.map((p) => {
+      const art = duelArtMap.get(duelArtKey(duel.matchId, duel.round, p.id));
+      const isWin = duel.roundResolved && (duel.roundWinnerIds || []).includes(p.id);
+      const sc = duel.aiScores ? duel.aiScores[p.id] : null;
+      const vCount = voteCounts[p.id] || 0;
+      const myVoteTarget = duel.votes ? duel.votes[myClientId] : "";
+      const canVoteBtn =
+        !duel.roundResolved &&
+        duel.effectiveJudge === "vote" &&
+        duel.mode === "lan" &&
+        (duel.players.length >= 3 || isTvMode) &&
+        p.id !== myClientId;
+
+      const mediaHtml = art && art.img
+        ? `<img class="duel-entry-img" src="${art.img}" alt="Dibujo de ${escapeHtml(p.name)}">`
+        : `<div class="duel-entry-empty">Sin dibujo</div>`;
+
+      let footHtml = "";
+      if (sc && duel.aiStatus === "done") {
+        const sVal = Math.max(1, Math.min(10, parseInt(sc.score, 10) || 1));
+        const sCls = sVal >= 8 ? "high" : (sVal >= 5 ? "mid" : "low");
+        footHtml = `<div class="duel-score-row">
+            <span class="duel-score-pill ${sCls}">${sVal}/10</span>
+            <span class="duel-ai-badge-tag">${escapeHtml(sc.badge || "")}</span>
+          </div>
+          <p class="duel-ai-comment">${escapeHtml(sc.comment || "")}</p>`;
+      } else {
+        const pillHtml = (vCount > 0 || duel.roundResolved)
+          ? `<span class="badge ${isWin ? "ok" : "neutral"}">${vCount} ${vCount === 1 ? "voto" : "votos"}</span>`
+          : "";
+        const btnHtml = canVoteBtn
+          ? `<button type="button" class="btn btn-sm btn-block duel-vote-btn ${myVoteTarget === p.id ? "is-voted" : ""}" data-pid="${escapeHtml(p.id)}" onclick="castDuelVote(this.dataset.pid)">${myVoteTarget === p.id ? "✓ Tu voto" : "Votar"}</button>`
+          : "";
+        footHtml = `${pillHtml}${btnHtml}`;
+      }
+
+      return `<article class="duel-entry-card${isWin ? " is-winner" : ""}">
+        <div class="duel-entry-head">
+          <div class="duel-entry-author">
+            <span class="score-dot" style="background:${escapeHtml(p.color)}"></span>
+            <span class="name">${escapeHtml(p.name)}</span>
+          </div>
+          ${isWin ? `<span aria-label="Ganador">🏆</span>` : ""}
+        </div>
+        ${mediaHtml}
+        <div class="duel-entry-foot">${footHtml}</div>
+      </article>`;
+    }).join("");
+  }
+
+  const showManual =
+    isAuthority &&
+    duel.effectiveJudge === "vote" &&
+    !duel.roundResolved &&
+    (duel.mode === "local" || duel.players.length === 2);
+  if (manualBox) manualBox.style.display = showManual ? "flex" : "none";
+  if (manualBtns && showManual) {
+    manualBtns.innerHTML =
+      duel.players.map((p) =>
+        `<button type="button" class="btn btn-sm btn-primary" data-pid="${escapeHtml(p.id)}" onclick="resolveDuelManual1v1(this.dataset.pid)">${escapeHtml(p.name)} (+3)</button>`
+      ).join("") +
+      `<button type="button" class="btn btn-sm btn-ghost" onclick="resolveDuelManual1v1('tie')">🤝 Empate</button>`;
+  }
+
+  if (hostActions) hostActions.style.display = isAuthority ? "flex" : "none";
+  if (btnRunAi) {
+    btnRunAi.style.display =
+      isAuthority && !duel.roundResolved && !duelAiInFlight && (duel.effectiveJudge === "vote" || duel.aiStatus === "error")
+        ? "inline-flex"
+        : "none";
+  }
+  if (btnFinishVote) {
+    btnFinishVote.style.display =
+      isAuthority && duel.mode === "lan" && duel.effectiveJudge === "vote" && !duel.roundResolved && duel.players.length >= 3
+        ? "inline-flex"
+        : "none";
+  }
+  if (btnNextRound) {
+    btnNextRound.style.display = isAuthority && duel.roundResolved ? "inline-flex" : "none";
+    btnNextRound.textContent = duel.round >= duel.totalRounds ? "🏆 Ver podio final" : "Siguiente ronda →";
+  }
+  if (waitNote) {
+    waitNote.style.display = !isAuthority && (duel.roundResolved || duel.aiStatus === "loading" || duel.players.length === 2)
+      ? "block"
+      : "none";
+  }
 }
 
 /* ===================== RULES / ONBOARDING MODAL ===================== */

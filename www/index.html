@@ -189,7 +189,7 @@
       </div>
       <div class="action-body">
         <div class="action-title">Un Solo Teléfono</div>
-        <div class="action-sub">Modo pasa y juega en los 5 modos</div>
+        <div class="action-sub">Modo pasa y juega en los 6 modos</div>
       </div>
       <svg class="ic ic-sm tile-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
@@ -207,10 +207,11 @@
   </div>
 
   <div class="home-modes-strip tile-rise" style="animation-delay:0.24s" aria-label="Modos de juego incluidos">
-    <span class="home-modes-label">5 modos incluidos</span>
+    <span class="home-modes-label">6 modos incluidos</span>
     <div class="home-modes-pills">
       <span class="mini-mode-pill cyan">Clásico</span>
       <span class="mini-mode-pill coral">El Impostor</span>
+      <span class="mini-mode-pill cyan">Duelo VS</span>
       <span class="mini-mode-pill purp">A Ciegas</span>
       <span class="mini-mode-pill amber">Subasta</span>
       <span class="mini-mode-pill emerald">Relevos 10s</span>
@@ -219,7 +220,7 @@
 
   <div class="home-footer-stack">
     <div class="version-bar">
-      <span id="appVersionBadge" class="badge neutral">v1.3.3</span>
+      <span id="appVersionBadge" class="badge neutral">v1.4.0</span>
       <button type="button" id="btnCheckUpdate" class="btn btn-sm btn-ghost" style="display:none" onclick="openUpdateModal()">Buscar actualización</button>
       <button type="button" id="btnInstallApkWeb" class="btn btn-sm btn-primary" style="display:none" onclick="handleWebInstallClick()">Instalar APK</button>
     </div>
@@ -441,6 +442,17 @@
         </div>
         <span>Tablero serpenteante, dado, casillas especiales y sabotajes en vivo.</span>
       </button>
+      <button type="button" class="mode-opt" data-mode="duel" onclick="selectGameMode('duel', this)">
+        <div class="mode-opt-head">
+          <div class="mode-opt-title">
+            <svg class="mode-ic" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4"/><path d="M7 17l-3 3"/><path d="M3 19l2 2"/></svg>
+            <strong>Duelo VS</strong>
+            <span class="mode-tag">1v1 · 2–8</span>
+          </div>
+          <span class="mode-pill-dot"></span>
+        </div>
+        <span>Todos dibujan la misma palabra a la vez. Jurado IA o votación.</span>
+      </button>
       <button type="button" class="mode-opt" data-mode="impostor" onclick="selectGameMode('impostor', this)">
         <div class="mode-opt-head">
           <div class="mode-opt-title">
@@ -567,7 +579,41 @@
     </div>
   </div>
 
-  <!-- Unified Interactive Local Player Builder (All 5 Modes, Zero Commas) -->
+  <!-- Duelo VS Setup Options -->
+  <div id="duelSetupBox" class="col" style="display:none">
+    <div class="card col">
+      <div class="row between setup-row">
+        <span style="font-weight:700;font-size:0.86rem">Rondas</span>
+        <input type="hidden" id="cfgDuelRounds" value="3">
+        <div class="seg-group" data-target="cfgDuelRounds" role="group" aria-label="Rondas del duelo">
+          <button type="button" class="seg-btn" data-val="1" onclick="setSetupSegment('cfgDuelRounds', 1)">1</button>
+          <button type="button" class="seg-btn active" data-val="3" onclick="setSetupSegment('cfgDuelRounds', 3)">3</button>
+          <button type="button" class="seg-btn" data-val="5" onclick="setSetupSegment('cfgDuelRounds', 5)">5</button>
+        </div>
+      </div>
+      <div class="row between setup-row">
+        <span style="font-weight:700;font-size:0.86rem">Tiempo de dibujo</span>
+        <input type="hidden" id="cfgDuelTime" value="40">
+        <div class="seg-group" data-target="cfgDuelTime" role="group" aria-label="Tiempo de dibujo">
+          <button type="button" class="seg-btn" data-val="30" onclick="setSetupSegment('cfgDuelTime', 30)">30s</button>
+          <button type="button" class="seg-btn active" data-val="40" onclick="setSetupSegment('cfgDuelTime', 40)">40s</button>
+          <button type="button" class="seg-btn" data-val="50" onclick="setSetupSegment('cfgDuelTime', 50)">50s</button>
+        </div>
+      </div>
+      <div class="row between setup-row">
+        <span style="font-weight:700;font-size:0.86rem">Jurado</span>
+        <input type="hidden" id="cfgDuelJudge" value="auto">
+        <div class="seg-group" data-target="cfgDuelJudge" role="group" aria-label="Modo de jurado">
+          <button type="button" class="seg-btn active" data-val="auto" onclick="setSetupSegment('cfgDuelJudge', 'auto')">Auto</button>
+          <button type="button" class="seg-btn" data-val="ai" onclick="setSetupSegment('cfgDuelJudge', 'ai')">Jurado IA</button>
+          <button type="button" class="seg-btn" data-val="vote" onclick="setSetupSegment('cfgDuelJudge', 'vote')">Votación</button>
+        </div>
+      </div>
+      <p class="subtitle" style="font-size:0.78rem;line-height:1.35">Auto usa Gemini Vision IA (puntaje 1–10 y veredicto) si tienes clave conectada; si no, activa votación offline.</p>
+    </div>
+  </div>
+
+  <!-- Unified Interactive Local Player Builder (All 6 Modes, Zero Commas) -->
   <div id="localPlayerBuilderBox" class="card col" style="display:none">
     <div class="row between">
       <div class="row" style="gap:8px">
@@ -586,6 +632,10 @@
 
   <div id="lanImpostorNote" class="info-callout" style="display:none">
     <strong>El Impostor en Sala LAN:</strong> Se usarán automáticamente todos los jugadores conectados en la sala (mínimo 3). Cada teléfono recibirá su rol secreto de forma privada.
+  </div>
+
+  <div id="lanDuelNote" class="info-callout" style="display:none">
+    <strong>Duelo Simultáneo:</strong> todos los jugadores conectados (2–8) dibujan la misma palabra a la vez sin ver los trazos rivales.
   </div>
 
   <!-- Word Packs Selector -->
@@ -914,6 +964,105 @@
   <div class="powered-footer">powered by tskt</div>
 </section>
 
+<!-- ===================== DUELO DE DIBUJO SIMULTÁNEO ===================== -->
+<section id="scrDuel" class="screen">
+  <div class="row between">
+    <button type="button" class="btn btn-sm btn-ghost" onclick="confirmExit()">Salir</button>
+    <h2>Duelo VS</h2>
+    <div class="row" style="gap:5px;flex-wrap:nowrap">
+      <span id="duelRoundBadge" class="badge cyan">Ronda 1/3</span>
+      <span id="duelTimerBadge" class="badge warn">40s</span>
+    </div>
+  </div>
+
+  <div id="duelScoreStrip" class="score-strip"></div>
+
+  <!-- Local single-phone handoff card -->
+  <div id="duelHandoffCard" class="card col center" style="display:none">
+    <span id="duelHandoffCat" class="badge cyan">Categoría</span>
+    <h3 id="duelHandoffTitle">Turno de...</h3>
+    <p class="subtitle">Los demás no miren la pantalla. Todos dibujan la misma palabra en secreto.</p>
+    <button type="button" class="btn btn-success btn-block" onclick="beginLocalDuelPlayerDraw()">¡Listo, empezar a dibujar!</button>
+  </div>
+
+  <!-- Simultaneous private drawing card -->
+  <div id="duelDrawCard" class="card col" style="display:none">
+    <div class="duel-word-banner">
+      <div class="duel-word-main">
+        <span id="duelCatBadge" class="badge cyan" style="align-self:flex-start">Categoría</span>
+        <strong id="duelWordText">---</strong>
+      </div>
+      <span id="duelSubmittedBadge" class="badge neutral">0/2 listos</span>
+    </div>
+
+    <div class="canvas-wrap duel-canvas-wrap" id="duelCanvasWrap">
+      <canvas id="duelCanvas"></canvas>
+    </div>
+
+    <div class="draw-dock" id="duelDrawDock">
+      <div class="draw-tools-row">
+        <div class="palette-row" id="duelColorPalette"></div>
+        <div class="tool-btns-row">
+          <button type="button" class="btn btn-sm btn-icon duel-size-btn" data-size="3" onclick="setDuelSize(3)" aria-label="Pincel fino" title="Fino">
+            <span class="brush-dot brush-s"></span>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon duel-size-btn active" data-size="7" onclick="setDuelSize(7)" aria-label="Pincel medio" title="Medio">
+            <span class="brush-dot brush-m"></span>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon duel-size-btn" data-size="14" onclick="setDuelSize(14)" aria-label="Pincel grueso" title="Grueso">
+            <span class="brush-dot brush-l"></span>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnDuelEraser" onclick="setDuelEraser()" aria-label="Borrador" title="Borrador">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21.6 7.4c.8.8.8 2 0 2.8L11.5 20.3"/></svg>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnDuelUndo" onclick="undoDuelStroke()" aria-label="Deshacer" title="Deshacer">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnDuelRedo" onclick="redoDuelStroke()" aria-label="Rehacer" title="Rehacer" disabled>
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnDuelClear" onclick="clearDuelCanvas()" aria-label="Limpiar lienzo" title="Limpiar">
+            <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+      </div>
+      <button type="button" id="btnDuelSubmit" class="btn btn-success btn-block" onclick="submitMyDuelDrawing()">¡Listo! Enviar dibujo</button>
+    </div>
+
+    <div id="duelWaitBox" class="col center" style="display:none; padding:10px 4px; gap:8px">
+      <strong id="duelWaitTitle" style="color:var(--ink)">Dibujo enviado</strong>
+      <p id="duelWaitDesc" class="subtitle center">Esperando a que los demás terminen...</p>
+      <div id="duelProgressChips" class="duel-progress-chips"></div>
+    </div>
+  </div>
+
+  <!-- Side-by-side Reveal / Judge / Result card -->
+  <div id="duelRevealCard" class="card col" style="display:none">
+    <div class="row between">
+      <span id="duelRevealWord" class="badge cyan">Palabra</span>
+      <span id="duelJudgeModeBadge" class="badge purp">✨ Jurado IA</span>
+    </div>
+
+    <div id="duelJudgeBanner" class="duel-judge-banner" role="status">Comparando dibujos...</div>
+
+    <div id="duelGalleryGrid" class="duel-gallery-grid"></div>
+
+    <div id="duelManualWinnerBox" class="col" style="display:none; gap:8px; padding-top:4px">
+      <span class="subtitle center" style="font-size:0.8rem">Elige quién ganó este duelo 1v1:</span>
+      <div id="duelManualWinnerBtns" class="duel-manual-winner-row"></div>
+    </div>
+
+    <div id="duelRevealHostActions" class="col" style="gap:8px; display:none">
+      <button type="button" id="btnDuelRunAi" class="btn btn-sm btn-primary btn-block" style="display:none" onclick="runDuelAiJudgeHost(true)">✨ Juzgar con Gemini IA</button>
+      <button type="button" id="btnDuelFinishVote" class="btn btn-warning btn-block" style="display:none" onclick="finalizeDuelVoteHost()">Cerrar votación</button>
+      <button type="button" id="btnDuelNextRound" class="btn btn-success btn-block" style="display:none" onclick="nextDuelRound()">Siguiente ronda →</button>
+    </div>
+    <p id="duelRevealWaitNote" class="subtitle center" style="display:none; font-size:0.8rem">Esperando al anfitrión para continuar...</p>
+  </div>
+
+  <div class="powered-footer">powered by tskt</div>
+</section>
+
 <!-- ===================== WINNER + MUSEUM ===================== -->
 <section id="scrWin" class="screen center">
   <div class="card col center" style="width:100%; padding:24px 18px">
@@ -1159,6 +1308,7 @@
     <div class="rules-list">
       <div class="rule-item"><strong>Clásico</strong><p class="subtitle">Lanza el dado, avanza en el tablero serpenteante y dibuja antes de que se acabe el tiempo. Casillas especiales activan Todos Juegan (¡Yo la sé!), Relámpago, Reto y Robo. Si conservas tu comodín de cambio, puedes saltar la palabra incluso ya dibujando.</p></div>
       <div class="rule-item"><strong>Modo Individual (Todos contra todos)</strong><p class="subtitle">De 2 a 8 jugadores sin equipos. Quien adivina primero avanza el dado completo y quien dibuja también avanza la mitad (mín. +1) por un buen dibujo.</p></div>
+      <div class="rule-item"><strong>Duelo VS (1v1 · 2–8)</strong><p class="subtitle">Todos dibujan la misma palabra al mismo tiempo sin ver al rival. Al acabar el reloj se comparan lado a lado y Gemini Vision IA (1–10) o la votación eligen al ganador.</p></div>
       <div class="rule-item"><strong>El Impostor</strong><p class="subtitle">Todos reciben la palabra excepto 1 impostor. Cada jugador hace 1 solo trazo continuo por ronda. Al final votan para descubrir quién fingió saberla.</p></div>
       <div class="rule-item"><strong>A Ciegas</strong><p class="subtitle">El dibujante dibuja sobre un lienzo oculto mientras el resto ve sus trazos en vivo.</p></div>
       <div class="rule-item"><strong>Subasta</strong><p class="subtitle">Los equipos apuestan en cuántos trazos pueden acertar. Cumplir la meta duplica el avance; fallar premia a los rivales.</p></div>
